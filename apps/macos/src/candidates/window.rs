@@ -496,6 +496,12 @@ mod tests {
             let caret = NSRect::new(NSPoint::new(x, y), NSSize::new(0.0, 20.0));
             super::place_on_screen(size, caret, screen, false)
         };
+        // 同一个光标下方空间充足时，组句可保持在上方，切换提示仍在下方。
+        let caret = NSRect::new(NSPoint::new(-800.0, 300.0), NSSize::new(0.0, 20.0));
+        assert_eq!(
+            super::place_on_screen(size, caret, screen, true),
+            (NSPoint::new(-800.0, 324.0), true)
+        );
         assert_eq!(place(-800.0, 300.0), (NSPoint::new(-800.0, 264.0), false));
         assert_eq!(place(-5.0, 42.0), (NSPoint::new(-32.0, 66.0), true));
     }

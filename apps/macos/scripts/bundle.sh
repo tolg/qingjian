@@ -57,11 +57,14 @@ cd "$ROOT"
 if [[ "$SAMPLE_DATA" == 0 && "${QINGJIAN_SKIP_DATA_FETCH:-0}" != 1 ]]; then
   tools/release/data-fetch.sh --platform macos
 fi
-# 构建标识进「关于」页与诊断信息：git 短哈希（工作区有改动加 +）与日期；编译期 option_env! 读
+# 个人试用包保留官方数字基线，输入法、设置和安装包使用同一个版本。
+VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' apps/macos/Cargo.toml | head -1)"
 GIT_REV="$(git rev-parse --short=7 HEAD 2>/dev/null || echo unknown)"
 if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then GIT_REV="${GIT_REV}+"; fi
-QINGJIAN_BUILD="${GIT_REV} · $(date +%Y-%m-%d)"
-export QINGJIAN_BUILD
+export QINGJIAN_BUILD="$(date +%Y%m%d%H%M%S)-$GIT_REV"
+PKG_VERSION="${VERSION%%-*}"
+VERSION="$PKG_VERSION-tolg.$(<apps/macos/tolg-version)-$QINGJIAN_BUILD"
+export QINGJIAN_PERSONAL_VERSION="$VERSION"
 BUILD_ARGS=(-p "$BIN_NAME" -p qingjian-settings -p qingjian-clipboard-app --locked)
 [[ "$PROFILE" == "release" ]] && BUILD_ARGS+=(--release)
 BIN_DIR="target/$PROFILE"
@@ -81,19 +84,10 @@ SETTINGS_APP="$APP/Contents/Applications/QingjianSettings.app"
 mkdir -p "$SETTINGS_APP/Contents/MacOS" "$SETTINGS_APP/Contents/Resources"
 cp "$BIN_DIR/qingjian-settings" "$SETTINGS_APP/Contents/MacOS/qingjian-settings"
 cp apps/settings/macos/Info.plist "$SETTINGS_APP/Contents/Info.plist"
-# 版本号来自 apps/macos/Cargo.toml（各平台壳版本号独立，不跟 workspace 走），构建号用提交数（单调递增，pkg 升级判断靠它）。
-# 发版之间版本号带 -dev（0.1.2-dev）：本地与 CI 中间构建一眼能与线上包区分；发版提交去掉 -dev 再打标签（docs/notes/release.md）。
-# 开发版与测试版再接上 git 短哈希（0.1.3-dev-1a2b3c4、0.1.3-beta.1-1a2b3c4，工作区有改动加 +），测试时一眼知道装的是哪个提交；Cargo.toml 里不写哈希。
-# pkgbuild / distribution 的 version 只认数字点号，去掉预发布后缀；Info.plist 与 pkg 文件名保留完整版本
-VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' apps/macos/Cargo.toml | head -1)"
-if [[ "$VERSION" == *-* ]]; then VERSION="${VERSION}-${GIT_REV}"; fi
-PKG_VERSION="${VERSION%%-*}"
 BUILD_NUMBER="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" \
   -c "Set :CFBundleVersion $BUILD_NUMBER" "$APP/Contents/Info.plist"
-SETTINGS_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' apps/settings/Cargo.toml | head -1)"
-if [[ "$SETTINGS_VERSION" == *-* ]]; then SETTINGS_VERSION="${SETTINGS_VERSION}-${GIT_REV}"; fi
-/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $SETTINGS_VERSION" \
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" \
   -c "Set :CFBundleVersion $BUILD_NUMBER" "$SETTINGS_APP/Contents/Info.plist"
 # 卸载脚本随包，装了 pkg 的用户从 Resources 里运行
 cp apps/macos/scripts/uninstall.sh "$APP/Contents/Resources/uninstall.sh"

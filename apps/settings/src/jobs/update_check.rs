@@ -16,6 +16,9 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// 关于页与诊断信息里写的版本：开发版与测试版接上打包脚本编译时塞进来的构建标识（`QINGJIAN_BUILD`，git 短哈希与日期），
 /// 与安装包文件名一样是 `0.3.6-dev-1a2b3c4`、`0.3.6-beta.1-1a2b3c4`，看得出装的是哪个提交；正式版只写版本号。
 pub fn version_label() -> String {
+    if let Some(version) = option_env!("QINGJIAN_PERSONAL_VERSION") {
+        return version.to_owned();
+    }
     match option_env!("QINGJIAN_BUILD") {
         Some(build) if VERSION.contains('-') => format!("{VERSION}-{build}"),
         _ => VERSION.to_owned(),
