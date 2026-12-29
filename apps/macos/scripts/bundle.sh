@@ -88,7 +88,10 @@ if [[ "$ARCH" == universal ]]; then
   done
   for bin in "$BIN_NAME" qingjian-settings qingjian-clipboard; do
     lipo -create "$arm_dir/$bin" "$intel_dir/$bin" -output "$BIN_DIR/$bin"
-    lipo -verify_arch arm64 x86_64 "$BIN_DIR/$bin"
+    case "$(lipo -archs "$BIN_DIR/$bin")" in
+      "arm64 x86_64"|"x86_64 arm64") ;;
+      *) echo "通用包架构不完整: $bin" >&2; exit 1 ;;
+    esac
   done
 else
   if [[ -n "$TARGET" ]]; then
