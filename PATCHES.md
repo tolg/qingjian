@@ -1,6 +1,6 @@
 # 青简 macOS 个人增强版
 
-首个试用基线为 qingjian-team/qingjian 的 main（93b89731，0.4.3-dev）。本仓库的 origin 指向 tolg/qingjian。
+首个稳定版的开发基线为 qingjian-team/qingjian 的 main（93b89731，0.4.3-dev）。本仓库的 origin 指向 tolg/qingjian。
 
 | 功能 | 来源 | 引入提交 | 合并提交 | 试用检查 |
 | --- | --- | --- | --- | --- |
@@ -17,4 +17,10 @@
 - personal-dev 逐项合并试用。同步上游前先核对已吸收的功能和实现差异。单项回退可用 git revert -m 1 加对应合并提交，并复测其余功能。
 - personal 留给验证后的稳定版本。全仓测试和数日实机试用通过后再快进，保留上一份可用安装包。
 - 在干净工作区运行 `apps/macos/scripts/bundle.sh --pkg`。本机试用版本由官方数字基线、tolg 修订、时间戳和提交短哈希组成。个人修订写在 `apps/macos/tolg-version`。
-- 本阶段仅供本地验证，沿用官方应用标识、用户数据和开发版更新逻辑。安装官方包会覆盖个人版。
+- 沿用官方应用标识和用户数据。安装官方包会覆盖个人版。
+
+## macOS 稳定版
+
+稳定版的个人修订只写数字，例如 1。用 `QINGJIAN_TARGET=universal apps/macos/scripts/bundle.sh --pkg` 打包，需安装两个架构的 Rust 标准库。检查输入法、设置和剪贴板均含 arm64 与 x86_64。
+
+从 personal-dev 快进 personal。发布到 tolg/qingjian，使用 personal-v 前缀避开官方打包工作流。最新正式版附件中保留 releases.json 及 releases.json.sig，由 macOS 上的 qingjian-release-sign 签名并验证。私钥在仓库外单独保管。更新只提示，不自动安装。

@@ -20,4 +20,14 @@ pub use target::Target;
 pub use version::Version;
 
 /// 下载页，提示里点开的就是它。
-pub const DOWNLOAD_URL: &str = "https://qingjian.app/download";
+pub const DOWNLOAD_URL: &str = if cfg!(target_os = "macos") {
+    "https://github.com/tolg/qingjian/releases"
+} else {
+    "https://qingjian.app/download"
+};
+
+pub const STATE_FILE: &str = if cfg!(target_os = "macos") {
+    "update-tolg.json"
+} else {
+    "update.json"
+};

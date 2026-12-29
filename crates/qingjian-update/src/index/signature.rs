@@ -5,6 +5,9 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use crate::UpdateError;
 
 /// 信任的发版公钥（base64 的 32 字节 ed25519 公钥）；换钥时新旧并列一段时间。私钥在 CI 密钥 `QINGJIAN_INDEX_SIGNING_KEY` 里。
+#[cfg(target_os = "macos")]
+pub const PUBLIC_KEYS: &[&str] = &["Uu2CTcNo2cUhszZB9SEuqcUPHGpnsbMW3dCXg+d2MKM="];
+#[cfg(not(target_os = "macos"))]
 pub const PUBLIC_KEYS: &[&str] = &["2qNCMwKGMzaBOsHQLHUornqcopNzmrVBKAmICEl9rkk="];
 
 /// 验索引的分离签名：`signature` 是 `releases.json.sig` 的内容（base64 的 64 字节），任何一把信任的公钥验过就算数。

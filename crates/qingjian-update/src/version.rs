@@ -38,6 +38,11 @@ impl Version {
                 parts
             }
         };
+        // 个人版同一修订的正式版排在全部 dev 构建之后。
+        let mut pre = pre;
+        if pre.len() == 2 && pre[0] == "tolg" && pre[1].parse::<u64>().is_ok() {
+            pre.push("stable".to_owned());
+        }
         Some(Self { core, pre })
     }
 
@@ -96,6 +101,13 @@ mod tests {
 
     fn version(text: &str) -> Version {
         Version::parse(text).unwrap()
+    }
+
+    #[test]
+    fn personal_stable_follows_its_development_builds() {
+        assert!(version("0.4.3-tolg.1.dev.9-20261229-abc") < version("0.4.3-tolg.1"));
+        assert!(version("0.4.3-tolg.1") < version("0.4.3-tolg.2.dev.1"));
+        assert!(version("0.4.3-tolg.2") < version("0.4.4-tolg.1"));
     }
 
     #[test]

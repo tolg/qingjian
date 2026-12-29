@@ -418,7 +418,7 @@ Core 的验证工具，`cargo run -p qingjian-cli -- kaifa`；全部参数见 `-
 
 ## apps/macos
 
-- 个人试用包的版本取 macOS 数字基线、`apps/macos/tolg-version`、本地时间戳和提交短哈希。打包脚本通过 `QINGJIAN_PERSONAL_VERSION` 同步设置页显示，详见根目录 `PATCHES.md`。
+- 个人版取 macOS 数字基线和 `apps/macos/tolg-version`，开发包再加时间戳和提交短哈希。macOS 只信任个人版签名的更新列表，缓存用 `update-tolg.json`。打包脚本通过 `QINGJIAN_PERSONAL_VERSION` 同步设置页显示，详见根目录 `PATCHES.md`。
 
 IMK 输入法，源码按 `app / host / imk / candidates / menubar / preferences` 分目录；打包、签名、公证的步骤见 skill `qingjian-macos-test`。
 

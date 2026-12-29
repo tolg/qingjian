@@ -48,6 +48,7 @@ INSTALL_DIR="$HOME/Library/Input Methods"
 TARGET="${QINGJIAN_TARGET:-}"
 case "${TARGET:-$(uname -m)}" in
   aarch64-apple-darwin|arm64) ARCH="arm64" ;;
+  universal) ARCH=universal ;;
   x86_64-apple-darwin|x86_64) ARCH="x86_64" ;;
   *) echo "不认识的架构: ${TARGET:-$(uname -m)}" >&2; exit 1 ;;
 esac
@@ -63,16 +64,39 @@ GIT_REV="$(git rev-parse --short=7 HEAD 2>/dev/null || echo unknown)"
 if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then GIT_REV="${GIT_REV}+"; fi
 export QINGJIAN_BUILD="$(date +%Y%m%d%H%M%S)-$GIT_REV"
 PKG_VERSION="${VERSION%%-*}"
-VERSION="$PKG_VERSION-tolg.$(<apps/macos/tolg-version)-$QINGJIAN_BUILD"
+REVISION="$(<apps/macos/tolg-version)"
+[[ "$REVISION" =~ ^[1-9][0-9]?(\.dev\.[1-9][0-9]?)?$ ]] || exit 1
+VERSION="$PKG_VERSION-tolg.$REVISION"
+if [[ "$REVISION" == *.dev.* ]]; then VERSION="$VERSION-$QINGJIAN_BUILD"; fi
 export QINGJIAN_PERSONAL_VERSION="$VERSION"
 BUILD_ARGS=(-p "$BIN_NAME" -p qingjian-settings -p qingjian-clipboard-app --locked)
 [[ "$PROFILE" == "release" ]] && BUILD_ARGS+=(--release)
 BIN_DIR="target/$PROFILE"
-if [[ -n "$TARGET" ]]; then
-  BUILD_ARGS+=(--target "$TARGET")
-  BIN_DIR="target/$TARGET/$PROFILE"
+if [[ "$ARCH" == universal ]]; then
+  BIN_DIR="target/universal/$PROFILE"
+  mkdir -p "$BIN_DIR"
+  for cpu in arm64 x86_64; do
+    if [[ "$cpu" == "$(uname -m)" ]]; then
+      cargo build "${BUILD_ARGS[@]}"
+      dir="target/$PROFILE"
+    else
+      triple="${cpu/arm64/aarch64}-apple-darwin"
+      cargo build "${BUILD_ARGS[@]}" --target "$triple"
+      dir="target/$triple/$PROFILE"
+    fi
+    if [[ "$cpu" == arm64 ]]; then arm_dir="$dir"; else intel_dir="$dir"; fi
+  done
+  for bin in "$BIN_NAME" qingjian-settings qingjian-clipboard; do
+    lipo -create "$arm_dir/$bin" "$intel_dir/$bin" -output "$BIN_DIR/$bin"
+    lipo -verify_arch arm64 x86_64 "$BIN_DIR/$bin"
+  done
+else
+  if [[ -n "$TARGET" ]]; then
+    BUILD_ARGS+=(--target "$TARGET")
+    BIN_DIR="target/$TARGET/$PROFILE"
+  fi
+  cargo build "${BUILD_ARGS[@]}"
 fi
-cargo build "${BUILD_ARGS[@]}"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -173,8 +197,8 @@ if [[ "$MODE" == "--pkg" ]]; then
     --identifier app.qingjian.inputmethod --version "$PKG_VERSION" "$PKG_DIR/$APP_NAME-component.pkg" >/dev/null
   cp apps/macos/pkg/resources/*.html "$PKG_DIR/resources/"
   cp LICENSE "$PKG_DIR/resources/license.txt"
-  # 二进制只有一种架构，hostArchitectures 限定只在对应机器上装；另一种架构用 QINGJIAN_TARGET 再打一份
-  sed -e "s/@VERSION@/$VERSION/g" -e "s/@PKG_VERSION@/$PKG_VERSION/g" -e "s/@ARCH@/$ARCH/g" apps/macos/pkg/distribution.xml > "$PKG_DIR/distribution.xml"
+  HOST_ARCHS="${ARCH/universal/arm64,x86_64}"
+  sed -e "s/@VERSION@/$VERSION/g" -e "s/@PKG_VERSION@/$PKG_VERSION/g" -e "s/@ARCH@/$HOST_ARCHS/g" apps/macos/pkg/distribution.xml > "$PKG_DIR/distribution.xml"
   SIGN_ARGS=()
   if [[ -n "${QINGJIAN_INSTALLER_IDENTITY:-}" ]]; then
     SIGN_ARGS=(--sign "$QINGJIAN_INSTALLER_IDENTITY" --timestamp)

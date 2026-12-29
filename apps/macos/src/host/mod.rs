@@ -333,7 +333,7 @@ thread_local! {
 const LEARNING_FLUSH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// 检查更新的结果文件名，与学习数据同目录（见 `qingjian-update::UpdateState`）。
-const UPDATE_STATE_FILE: &str = "update.json";
+const UPDATE_STATE_FILE: &str = qingjian_update::STATE_FILE;
 
 /// 词汇记录文件名，与学习数据同目录（一个译词一行，见 `qingjian-learning::VocabularyBook`）。
 const VOCABULARY_FILE: &str = "user-vocab.tsv";
