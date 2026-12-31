@@ -441,7 +441,7 @@ size = "Size"
 footer = "Choose which language to show in Candidates → Translation."
 
 [codes]
-removed_used = "Removed “{name}”; auxiliary code switched back to Strokes"
+removed_used = "Removed “{name}”. Switched to “{scheme}”."
 footer = "Choose the active code table in Input → Auxiliary code scheme."
 
 [input]
@@ -500,6 +500,9 @@ aux_mode_info = "Trigger mode filters whole words. Trigger per character uses on
 aux_mode_trigger = "Trigger key"
 aux_mode_per_char = "Trigger per character"
 per_char_filter = "Every code must match in this mode. Your previous preference will apply when you switch back."
+per_char_schemes = "Only tables with multi-letter codes for individual characters appear here. Switching modes restores your previous choice."
+per_char_unavailable = "This mode needs multi-letter codes for individual characters. Choose Strokes or import a compatible table."
+no_compatible_table = "No compatible table"
 per_char_usage = "Type the pronunciation first. Press {key} to add a code for the next character. Press {key} again to keep a correct character and skip ahead. Select the sentence when ready."
 per_char_example = "Example for 施氏食狮史 with {layout} and {scheme}　{keys}. Choose from the candidates if several match."
 per_char_missing = "{scheme} has no single-character code for {ch}, so this example is unavailable."

@@ -2,7 +2,8 @@ use std::path::{Path, PathBuf};
 
 use super::*;
 use crate::AuxCodeConfig;
-use crate::code_tables::AuxCodeSources;
+use crate::code_tables::{AuxCodeSelection, AuxCodeSources};
+use qingjian_core::AuxCodeMode;
 
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("qingjian-aux-schemes-{name}"));
@@ -68,7 +69,7 @@ fn only_the_chosen_set_is_loaded() {
         ..AuxCodeSources::default()
     };
     let first_code = |config: &AuxCodeConfig| {
-        let tables = sources.load(config);
+        let tables = sources.load(&AuxCodeSelection::new(config, AuxCodeMode::Trigger));
         assert!(tables.len() <= 1);
         tables.first().and_then(|table| {
             table
@@ -90,7 +91,7 @@ fn only_the_chosen_set_is_loaded() {
         ..AuxCodeConfig::default()
     };
     assert_eq!(first_code(&stale).as_deref(), Some("hh"));
-    let words = sources.load(&AuxCodeConfig::default());
+    let words = sources.load(&AuxCodeSelection::default());
     assert_eq!(words[0].code_with_prefix("开发", "").as_deref(), Some("kf"));
 }
 
@@ -125,7 +126,7 @@ fn the_bundled_stroke_table_derives_words_it_does_not_list() {
         ..AuxCodeSources::default()
     };
 
-    let tables = sources.load(&AuxCodeConfig::default());
+    let tables = sources.load(&AuxCodeSelection::default());
     assert_eq!(
         tables[0].code_with_prefix("开发", "").as_deref(),
         Some("hz")
@@ -167,7 +168,7 @@ fn the_first_component_table_is_used_only_when_chosen() {
             ..AuxCodeConfig::default()
         };
         sources
-            .load(&config)
+            .load(&AuxCodeSelection::new(&config, AuxCodeMode::Trigger))
             .first()
             .and_then(|table| table.code_with_prefix("你说", "").map(|c| c.to_string()))
     };

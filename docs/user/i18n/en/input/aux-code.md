@@ -27,7 +27,11 @@ For example, with the bundled stroke table, 开发's code is `hz` (horizontal, t
 
 ## Trigger per character
 
-To type a whole sentence and correct just a few characters, choose 引导键逐字补形 (Trigger per character) under 设置 → 输入 → 辅码 → 辅码模式 (Settings → Input → Auxiliary code → Auxiliary code mode). This works with full pinyin and shuangpin. The table must include codes for individual characters. Settings shows an example using your layout, table and trigger key.
+To type a whole sentence and correct just a few characters, choose 引导键逐字补形 (Trigger per character) under 设置 → 输入 → 辅码 → 辅码模式 (Settings → Input → Auxiliary code → Auxiliary code mode). This works with full pinyin and shuangpin. Settings shows an example using your layout, table and trigger key.
+
+The scheme list only includes tables with at least one Chinese character whose code has two or more letters. Word and punctuation codes do not count. Strokes works here. First component is hidden because each character has a one-letter code.
+
+This mode remembers your choice separately. If your current table is incompatible the first time you switch, Qingjian tries Strokes first. Switching back to Trigger or Direct restores your previous choice. If no compatible table is available, the trigger key keeps its usual behaviour.
 
 With Xiaohe shuangpin and the stroke table, type `uiuiuiuiui;nh;pz;pn;pzp;szhp` to find 施氏食狮史. Each segment filters one character. You can enter more strokes without affecting the next character.
 
@@ -66,7 +70,7 @@ Two tables are bundled; choose one under 辅码方案 (Auxiliary code scheme). I
 When filtering whole words with either table, words of four or more characters use the first three characters and the last one, and words you've created and words in imported dictionaries get codes by the same rule.
 
 Other code tables have to be obtained yourself and imported: 设置 → 输入 → 码表 → 导入码表 (Settings → Input → Code tables → Import code table) accepts Rime code table files (`.dict.yaml`) and Qingjian `.qj` files.
-When the import finishes, it shows how many entries were read, had codes, had no codes and were skipped, and switches to the table you just imported; to switch back, choose it under 辅码方案 (Auxiliary code scheme). Imported tables are listed in the 码表 (Code tables) group and can be removed.
+After import, Qingjian reports how many entries were read, had codes, had no codes or were skipped. It selects the last imported table compatible with the current mode. You can still see all tables on the 辅码码表 (Auxiliary code tables) page and remove tables you imported.
 
 For how to write a code table file, and how to let a table that only covers single characters filter words too, see [Custom schemes and code tables](../advanced/custom-schemes.md#Auxiliary-code-tables).
 

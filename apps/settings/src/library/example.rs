@@ -1,6 +1,9 @@
 //! 逐字补形示例只在码表、布局或触发键改变时生成，清单重扫时一并失效。
 
+use std::sync::Arc;
+
 use qingjian_core::{ExampleError, per_char_example};
+use qingjian_dictionary::AuxCodeLookup;
 use qingjian_platform::{Config, Scheme, code_tables::AuxCodeSources};
 
 use super::{Kind, Library, bundled_schemes, custom_dir};
@@ -11,13 +14,8 @@ impl Library {
         let general = &config.general;
         let key = general.aux_code_key();
         let usage = tr_args("input.per_char_usage", &[("key", &key)]);
-        let options = self.aux_options();
-        let Some(current) = config
-            .aux_code
-            .pick(options.iter().map(|e| e.stem.as_str()))
-            .and_then(|id| options.iter().find(|e| e.stem == id))
-        else {
-            return format!("{usage}\n{}", tr("input.no_code_table"));
+        let Some(current) = self.aux_choices(config).current else {
+            return tr("input.per_char_unavailable").to_owned();
         };
         let custom = general
             .custom_shuangpin()
@@ -41,8 +39,14 @@ impl Library {
             bundled_schemes: bundled_schemes(),
             user_dir: custom_dir(),
         };
-        let tables = sources.load(&config.aux_code);
-        let example = match per_char_example("shi", "施氏食狮史", layout, key, &tables) {
+        let Some(table) = sources
+            .load_named(&current.stem)
+            .filter(|t| t.supports_per_char())
+        else {
+            return tr("input.per_char_unavailable").to_owned();
+        };
+        let example = match per_char_example("shi", "施氏食狮史", layout, key, &[Arc::new(table)])
+        {
             Ok(keys) => tr_args(
                 "input.per_char_example",
                 &[

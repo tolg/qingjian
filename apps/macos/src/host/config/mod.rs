@@ -10,7 +10,12 @@ use qingjian_platform::{Config, FontSlot};
 use qingjian_render::{TextSizes, TextWeights, UserFonts};
 
 use super::init::{glossary_files, glossary_path, load_english_glossary, load_glossary};
-use super::*;
+use super::{GLOSSARY_LANGUAGES, Host};
+use crate::app::{logging, paths};
+use crate::preferences::UpdateStatus;
+use qingjian_core::{Language, NoGlossFiller, NoPredictor, NoTranslator};
+use qingjian_platform::GeneralConfig;
+use qingjian_predict::{API_USAGE_FILE, CloudGlossFiller, CloudPredictor};
 
 impl Host {
     /// 把当前配置推给 Engine 与界面：模糊音 / 模式键 / 翻页 / 外观直接设；学习语言变了换释义表；
@@ -85,7 +90,7 @@ impl Host {
             .set_calendar_shortcuts(config.general.calendar_shortcuts);
         self.engine
             .set_calendar_shortcuts_first(config.general.calendar_shortcuts_first);
-        if force || self.applied_aux_code.as_ref() != Some(&config.aux_code) {
+        if force || self.applied_aux_code.as_ref() != Some(&config.aux_selection()) {
             self.reload_aux_codes();
         }
         self.engine
@@ -121,7 +126,7 @@ impl Host {
         );
         if config.shortcut.switch_mode.control || config.shortcut.switch_mode.ctrl_alt_space {
             tracing::warn!(
-                "macOS 只支持单击 Shift 作为中英切换键，配置文件里写的 control / ctrl+alt+space 已忽略"
+                "macOS supports only Shift for mode switching, ignoring Control and Ctrl+Alt+Space"
             );
         }
         self.punctuation_keys = config.shortcut.toggle_punctuation;
@@ -186,7 +191,7 @@ impl Host {
                 match CloudPredictor::new_with_usage(&config.predict, usage.clone()) {
                     Ok(predictor) => self.engine.set_predictor(Box::new(predictor)),
                     Err(error) => {
-                        tracing::warn!(%error, "云联想未启用");
+                        tracing::warn!(%error, "cloud predictions unavailable");
                         self.engine.set_predictor(Box::new(NoPredictor));
                     }
                 }
@@ -194,7 +199,7 @@ impl Host {
                 match CloudGlossFiller::new_with_usage(&config.predict, usage) {
                     Ok(filler) => self.engine.set_gloss_filler(Box::new(filler)),
                     Err(error) => {
-                        tracing::warn!(%error, "释义兜底未启用");
+                        tracing::warn!(%error, "cloud gloss fallback unavailable");
                         self.engine.set_gloss_filler(Box::new(NoGlossFiller));
                     }
                 }

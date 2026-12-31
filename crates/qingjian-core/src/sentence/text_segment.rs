@@ -4,6 +4,8 @@
 //! 模型认识的子串才算词，单字总可以切出来（模型不认识就扣分）。Viterbi 状态是「切到哪、上一个词是什么」，
 //! 打分只用静态模型（个人 bigram 还没记这句，用它反而会自我强化）。标点等非汉字处断句，各句独立。
 
+use qingjian_dictionary::is_han;
+
 use super::{Context, LanguageModel, Personal};
 use crate::ranking::path_weight_bonus;
 
@@ -231,11 +233,6 @@ fn segment_clause(chars: &[char], model: &dyn LanguageModel) -> (Vec<String>, bo
     }
     path.reverse();
     (path, known)
-}
-
-/// 是不是汉字（CJK 统一表意文字各区）。
-pub(crate) fn is_han(c: char) -> bool {
-    matches!(c as u32, 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x323AF)
 }
 
 #[cfg(test)]

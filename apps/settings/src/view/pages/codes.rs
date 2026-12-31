@@ -20,16 +20,12 @@ pub fn codes(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
     let settings = page.settings;
     let library = &settings.library;
     let aux = &settings.config.aux_code;
-    let active_stem = aux.pick(
-        library
-            .aux_options()
-            .iter()
-            .map(|entry| entry.stem.as_str()),
-    );
+    let current = library.aux_choices(&settings.config).current;
+    let is_active = |entry: &Entry| aux.enabled && current.is_some_and(|e| std::ptr::eq(e, entry));
 
     let mut rows = Vec::new();
     for entry in &library.bundled_codes {
-        let in_use = aux.enabled && active_stem == Some(entry.stem.as_str());
+        let in_use = is_active(entry);
         let info = match entry.stem.as_str() {
             code_tables::STROKE => Some(tr("input.stroke_info")),
             code_tables::FIRST_COMPONENT => Some(tr("input.first_component_info")),
@@ -38,11 +34,11 @@ pub fn codes(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
         rows.push(code_row(ui, page, entry, true, None, in_use, info)?);
     }
     for (index, entry) in library.codes.iter().enumerate() {
-        let in_use = aux.enabled && active_stem == Some(entry.stem.as_str());
+        let in_use = is_active(entry);
         rows.push(code_row(ui, page, entry, false, Some(index), in_use, None)?);
     }
     for entry in &library.aux_schemes {
-        let in_use = aux.enabled && active_stem == Some(entry.stem.as_str());
+        let in_use = is_active(entry);
         rows.push(code_row(ui, page, entry, false, None, in_use, None)?);
     }
 

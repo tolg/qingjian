@@ -1,6 +1,7 @@
 //! 词库、码表与输入方案的清单：随包的、用户导入的各有哪些，名字、条数、许可证。进词库页（或导入、移除）时扫一次，不每帧读盘。
 //! 移除是挪进目录里的 `removed/`，不真删。
 
+mod choices;
 mod entry;
 mod example;
 mod glossaries;
@@ -19,7 +20,9 @@ use std::path::{Path, PathBuf};
 
 use qingjian_core::Language;
 use qingjian_dictionary::import::code_words_scheme;
-use qingjian_dictionary::{AuxCodeTable, CodeTable, Dictionary, aux_code_table_info};
+use qingjian_dictionary::{
+    AuxCodeLookup, AuxCodeTable, CodeTable, Dictionary, aux_code_table_info,
+};
 use qingjian_platform::aux_schemes::{self, AuxSchemeEntry};
 use qingjian_platform::code_schemes::{self, CodeSchemeEntry};
 use qingjian_platform::shuangpin_schemes::{self, ShuangpinSchemeEntry};
@@ -72,12 +75,6 @@ pub struct Library {
 
 impl Library {
     pub fn scan() -> Self {
-        let scan = |kind: Kind, dirs: Vec<PathBuf>| -> Vec<Entry> {
-            dirs.iter()
-                .flat_map(|dir| kind.list(dir))
-                .map(|(stem, path)| entry(kind, stem, &path))
-                .collect()
-        };
         // 先记文件再扫：扫的途中变了的，下次对不上会再扫一遍
         let snapshot = Snapshot::take();
         let code_schemes = scan_code_schemes();
@@ -145,13 +142,21 @@ impl Library {
         options
     }
 
-    /// 只重扫方案，切回窗口与进「输入」页时用。形码与双拼只读 `scheme.toml`；辅码方案要数条数，读一遍码表。
+    /// 切回窗口与进「输入」页时刷新手动替换的码表和方案。
     pub fn rescan_schemes(&mut self) {
         self.example.get_mut().take();
+        self.codes = scan(Kind::CodeTable, Kind::CodeTable.user_dirs());
         self.aux_schemes = scan_aux_schemes();
         self.code_schemes = scan_code_schemes();
         self.shuangpin_schemes = scan_shuangpin_schemes();
     }
+}
+
+fn scan(kind: Kind, dirs: Vec<PathBuf>) -> Vec<Entry> {
+    dirs.iter()
+        .flat_map(|dir| kind.list(dir))
+        .map(|(stem, path)| entry(kind, stem, &path))
+        .collect()
 }
 
 fn scan_aux_schemes() -> Vec<Entry> {
@@ -164,7 +169,7 @@ fn scan_aux_schemes() -> Vec<Entry> {
 fn aux_scheme_entry(scheme: AuxSchemeEntry) -> Entry {
     let table = AuxCodeTable::from_path(&scheme.table);
     if let Err(error) = &table {
-        tracing::warn!(path = %scheme.table.display(), %error, "辅码方案的码表打不开");
+        tracing::warn!(path = %scheme.table.display(), %error, "failed to open auxiliary scheme table");
     }
     Entry {
         stem: scheme.id,
@@ -173,6 +178,7 @@ fn aux_scheme_entry(scheme: AuxSchemeEntry) -> Entry {
         license: scheme.meta.license,
         version: String::new(),
         scheme: String::new(),
+        supports_per_char: table.as_ref().is_ok_and(|t| t.supports_per_char()),
         broken: table.is_err(),
     }
 }
@@ -197,7 +203,7 @@ fn scan_code_words(schemes: &[CodeSchemeEntry]) -> Vec<Entry> {
 fn code_words_entry(stem: String, path: &Path, scheme: &str) -> Entry {
     let table = CodeTable::from_path(path);
     if let Err(error) = &table {
-        tracing::warn!(path = %path.display(), %error, "形码词库打不开");
+        tracing::warn!(path = %path.display(), %error, "failed to open shape dictionary");
     }
     Entry {
         name: stem.clone(),
@@ -206,6 +212,7 @@ fn code_words_entry(stem: String, path: &Path, scheme: &str) -> Entry {
         license: String::new(),
         version: String::new(),
         scheme: scheme.to_owned(),
+        supports_per_char: false,
         broken: table.is_err(),
     }
 }
@@ -229,12 +236,13 @@ fn entry(kind: Kind, stem: String, path: &Path) -> Entry {
                     version: metadata.map_or_else(String::new, |m| m.version.clone()),
                     scheme: String::new(),
                     entries: dictionary.len(),
+                    supports_per_char: false,
                     broken: false,
                     stem,
                 }
             }
             Err(error) => {
-                tracing::warn!(path = %path.display(), %error, "词库打不开");
+                tracing::warn!(path = %path.display(), %error, "failed to open dictionary");
                 Entry {
                     name: stem.clone(),
                     stem,
@@ -242,6 +250,7 @@ fn entry(kind: Kind, stem: String, path: &Path) -> Entry {
                     license: String::new(),
                     version: String::new(),
                     scheme: String::new(),
+                    supports_per_char: false,
                     broken: true,
                 }
             }
@@ -259,6 +268,7 @@ fn entry(kind: Kind, stem: String, path: &Path) -> Entry {
                 license: info.license,
                 version: String::new(),
                 scheme: String::new(),
+                supports_per_char: info.supports_per_char,
                 broken: info.broken,
             }
         }

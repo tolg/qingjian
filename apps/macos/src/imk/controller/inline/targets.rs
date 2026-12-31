@@ -109,7 +109,7 @@ mod tests {
 
     fn targets() -> Targets {
         let mut e = Engine::new(Dictionary::parse("带选字\tdai xuan zi\t800\n").unwrap())
-            .with_aux_codes(vec![Arc::new(AuxCodeTable::parse("字\tz\n").unwrap())]);
+            .with_aux_codes(vec![Arc::new(AuxCodeTable::parse("字\tzi\n").unwrap())]);
         e.set_shuangpin(Some(ShuangpinScheme::Xiaohe));
         e.set_shuangpin_raw_preedit(true);
         e.set_aux_enabled(true);

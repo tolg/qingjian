@@ -569,6 +569,8 @@ fn build_engine(args: &Args) -> Result<Engine, CliError> {
     );
     engine.set_aux_keep_empty(config.general.aux_code_keep_empty);
     engine.set_aux_show(config.general.aux_code_show);
+    let require_per_char =
+        args.aux_example || aux_mode == qingjian_core::AuxCodeMode::TriggerPerChar;
     if let Some(id) = &args.aux_scheme {
         let custom = config_path.parent().map(|p| p.join("custom"));
         let sources = qingjian_platform::code_tables::AuxCodeSources {
@@ -577,15 +579,13 @@ fn build_engine(args: &Args) -> Result<Engine, CliError> {
             user_codes: custom.as_ref().map(|p| p.join("codes")),
             user_dir: custom,
         };
-        if !sources.options().iter().any(|(key, _)| key == id) {
-            return Err(CliError::UnknownAuxScheme(id.clone()));
+        let table = sources
+            .load_named(id)
+            .ok_or_else(|| CliError::UnknownAuxScheme(id.clone()))?;
+        if require_per_char && !table.supports_per_char() {
+            return Err(CliError::IncompatibleAuxScheme(id.clone()));
         }
-        config.aux_code.scheme.clone_from(id);
-        let tables = sources.load(&config.aux_code);
-        if tables.is_empty() {
-            return Err(CliError::UnknownAuxScheme(id.clone()));
-        }
-        engine.set_aux_codes(tables);
+        engine.set_aux_codes(vec![Arc::new(table)]);
         engine.set_aux_enabled(true);
     } else if !args.aux_table.is_empty() {
         let mut tables: Vec<Arc<dyn AuxCodeLookup>> = Vec::new();
@@ -603,6 +603,9 @@ fn build_engine(args: &Args) -> Result<Engine, CliError> {
                 words = table.word_count(),
                 "aux code table loaded"
             );
+            if require_per_char && !table.supports_per_char() {
+                return Err(CliError::IncompatibleAuxScheme(path.display().to_string()));
+            }
             tables.push(Arc::new(table));
         }
         engine.set_aux_codes(tables);

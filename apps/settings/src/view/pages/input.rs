@@ -416,27 +416,32 @@ fn aux_mode(ui: &mut Ui<Message>, page: &Page) -> Result<NodeId, RenderError> {
 
 /// 同一时间只用一套辅码：下拉框里列随包的、导入的与方案，选的没了时显示输入法实际退回的那套。
 fn aux_scheme(ui: &mut Ui<Message>, page: &Page) -> Result<NodeId, RenderError> {
-    let aux = &page.settings.config.aux_code;
-    let options = page.settings.library.aux_options();
-    let names: Vec<&str> = options.iter().map(|entry| entry.name.as_str()).collect();
-    let current = aux
-        .pick(options.iter().map(|entry| entry.stem.as_str()))
-        .and_then(|id| options.iter().find(|entry| entry.stem == id))
-        .map_or_else(
-            || tr("input.no_code_table").to_owned(),
-            |entry| entry.name.clone(),
-        );
+    let config = &page.settings.config;
+    let choices = page.settings.library.aux_choices(config);
+    let names: Vec<_> = choices
+        .options
+        .iter()
+        .map(|entry| entry.name.as_str())
+        .collect();
+    let per_char = config.general.aux_code_mode() == qingjian_core::AuxCodeMode::TriggerPerChar;
+    let current = match choices.current {
+        Some(entry) => entry.name.as_str(),
+        None if per_char => tr("input.no_compatible_table"),
+        None => tr("input.no_code_table"),
+    };
     let control = select(
         ui,
         page,
         Popup::AuxScheme,
-        (&current, &names),
+        (current, &names),
         160.0,
-        !aux.enabled || options.is_empty(),
+        !config.aux_code.enabled || names.is_empty(),
     )?;
-    SettingRow::new(tr("input.aux_scheme"))
-        .control(control)
-        .build(ui, &page.theme)
+    let mut row = SettingRow::new(tr("input.aux_scheme")).control(control);
+    if per_char && choices.current.is_some() {
+        row = row.info(tr("input.per_char_schemes"));
+    }
+    row.build(ui, &page.theme)
 }
 
 /// 内置规则与自定义规则的勾选排成三列；自定义的勾掉是记进 `custom_off`，规则本身还在。

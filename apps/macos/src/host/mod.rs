@@ -26,23 +26,21 @@ use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
 use objc2_foundation::{NSProcessInfo, NSRect, NSString};
 use qingjian_core::{
     Candidate, CandidateKind, CloudWord, EmojiTable, Engine, FuzzyRules, Language, ModeKeys,
-    NoGlossFiller, NoInputLogger, NoPredictor, NoTranslator, Prediction, Sense, TelexComposer,
-    Translation, Translator,
+    NoInputLogger, Prediction, Sense, TelexComposer, Translation, Translator,
 };
 use qingjian_dictionary::{Dictionary, WordList};
 use qingjian_learning::{FrequencyLearner, InputLog, PanelUsage, UsageStats, VocabularyBook};
 use qingjian_lm::LanguageModelFiles;
+use qingjian_platform::code_tables::AuxCodeSelection;
 use qingjian_platform::extra_dictionaries;
 use qingjian_platform::logs::CompositionTrace;
 use qingjian_platform::{
-    Appearance, AppsConfig, AuxCodeConfig, CandidateRenderer, DEFAULT_ENGLISH_CANDIDATES_ON,
-    DictionariesConfig, GeneralConfig, HighlightKeys, KeyCombo, KeyHintMode, LEARNING_LANGUAGE_OFF,
-    LayoutMode, LocalModelConfig, LogLevel, Modifiers, PAGE_KEY_OPTIONS, PageKeys, PreeditMode,
-    QuickSelectKeys, Scheme, ShortcutConfig, UpdateChannel,
+    Appearance, AppsConfig, CandidateRenderer, DEFAULT_ENGLISH_CANDIDATES_ON, DictionariesConfig,
+    HighlightKeys, KeyCombo, KeyHintMode, LEARNING_LANGUAGE_OFF, LayoutMode, LocalModelConfig,
+    LogLevel, Modifiers, PAGE_KEY_OPTIONS, PageKeys, PreeditMode, QuickSelectKeys, Scheme,
+    ShortcutConfig, UpdateChannel,
 };
-use qingjian_predict::{
-    API_USAGE_FILE, CloudGlossFiller, CloudPredictor, ConnectionTest, PredictConfig, PredictError,
-};
+use qingjian_predict::{API_USAGE_FILE, ConnectionTest, PredictConfig, PredictError};
 use qingjian_translate::{
     DOWNLOADED_DIR, Glossary, LayeredTranslator, LevelTable, PersonalGlossary, downloaded_glossary,
 };
@@ -122,8 +120,8 @@ pub struct Host {
     /// 附加词库是按哪份 `[dictionaries]` 装的；开关变了才重新加载。
     applied_dictionaries: DictionariesConfig,
 
-    /// 辅码码表是按哪份 `[aux_code]` 装的；还没装过为 `None`。
-    applied_aux_code: Option<AuxCodeConfig>,
+    /// 装配辅码时用的模式与方案；还没装过为 `None`。
+    applied_aux_code: Option<AuxCodeSelection>,
 
     /// 上次套用的成对符号开关（中/日, 英文）；用于只在开启且未获系统权限时申请一次权限。
     applied_pair_punctuation: Option<(bool, bool)>,

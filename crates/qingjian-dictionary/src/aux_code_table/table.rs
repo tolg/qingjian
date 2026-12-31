@@ -44,7 +44,7 @@ pub struct AuxCodeTable {
     /// 去重后的词数。
     word_count: usize,
 
-    has_char_codes: bool,
+    supports_per_char: bool,
 
     /// `.qj` 里的来历（名称、许可证、署名）；内存里造的没有。
     metadata: Option<Metadata>,
@@ -74,13 +74,13 @@ impl AuxCodeTable {
         let mut entries: Vec<CodeEntry> = Vec::with_capacity(rows.len());
         let mut previous: Option<&str> = None;
         let mut word_count = 0;
-        let mut has_char_codes = false;
+        let mut supports_per_char = false;
         for (word, code) in &rows {
             if previous != Some(word.as_str()) {
                 word_count += 1;
-                has_char_codes |= word.chars().count() == 1;
                 previous = Some(word.as_str());
             }
+            supports_per_char |= is_multi_key_char(word, code);
             let word_len = u16::try_from(word.len())
                 .map_err(|_| DictionaryError::Corrupt("word too long for a code table"))?;
             entries.push(CodeEntry {
@@ -97,14 +97,18 @@ impl AuxCodeTable {
             let entry = entries[id as usize];
             &words[entry.word_start as usize..entry.word_start as usize + entry.word_len as usize]
         });
-        tracing::debug!(entries = entries.len(), words = word_count, "码表已建立");
+        tracing::debug!(
+            entries = entries.len(),
+            words = word_count,
+            "auxiliary code table built"
+        );
         Ok(Self {
             words: Text::Owned(words),
             codes: Text::Owned(codes),
             entries: Table::Owned(entries),
             index: Table::Owned(index),
             word_count,
-            has_char_codes,
+            supports_per_char,
             metadata: None,
             word_rules: WordRules::default(),
         })
@@ -180,7 +184,7 @@ impl AuxCodeTable {
             ));
         }
         let mut word_count = 0;
-        let mut has_char_codes = false;
+        let mut supports_per_char = false;
         let mut previous: Option<&str> = None;
         for entry in entries.iter() {
             let start = entry.word_start as usize;
@@ -205,14 +209,14 @@ impl AuxCodeTable {
                     "code entries are not sorted by word",
                 ));
             }
-            has_char_codes |= word.chars().count() == 1;
+            supports_per_char |= is_multi_key_char(word, code);
             previous = Some(word);
         }
         tracing::debug!(
             entries = entries.len(),
             words = word_count,
             name = %container.metadata().name,
-            "码表已映射"
+            "auxiliary code table mapped"
         );
         Ok(Self {
             words,
@@ -220,7 +224,7 @@ impl AuxCodeTable {
             entries,
             index,
             word_count,
-            has_char_codes,
+            supports_per_char,
             metadata: Some(container.metadata().clone()),
             word_rules: WordRules::default(),
         })
@@ -303,6 +307,12 @@ impl AuxCodeTable {
     }
 }
 
+/// 按单条编码判断，同一个字有多个一位码、或词有多位码都不算。
+fn is_multi_key_char(word: &str, code: &str) -> bool {
+    let mut chars = word.chars();
+    code.len() >= 2 && chars.next().is_some_and(crate::is_han) && chars.next().is_none()
+}
+
 /// 文本像不像 Rime 词库 / 码表：第一条非注释非空行是 `---` 或以 `name:` 打头。
 fn looks_like_rime(text: &str) -> bool {
     text.lines()
@@ -323,8 +333,8 @@ impl AuxCodeTable {
 }
 
 impl AuxCodeLookup for AuxCodeTable {
-    fn has_char_codes(&self) -> bool {
-        self.has_char_codes
+    fn supports_per_char(&self) -> bool {
+        self.supports_per_char
     }
 
     fn code_with_prefix<'a>(&'a self, word: &str, prefix: &str) -> Option<Cow<'a, str>> {

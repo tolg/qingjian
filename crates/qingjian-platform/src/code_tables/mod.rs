@@ -1,9 +1,11 @@
 //! 辅码码表：随包的（随包根 `codes/`）与用户目录 `codes/` 下的 `.qj`，连同 `schemes/` 里的辅码方案，
-//! 按 `[aux_code] scheme` 挑一套接到 Engine 上。
+//! 按模式和配置挑一套接到 Engine 上。
 
+mod selection;
 mod source;
 mod sources;
 
+pub use selection::AuxCodeSelection;
 pub use source::AuxSource;
 pub use sources::AuxCodeSources;
 
@@ -14,7 +16,7 @@ use qingjian_dictionary::AuxWordRules;
 /// 随包的笔画码表（`codes/stroke.qj`）。
 pub const STROKE: &str = "stroke";
 
-/// 随包的首部件码表（`codes/first-component.qj`）：单字取拆字第一块读音的首字母。选了才用，见 [`crate::AuxCodeConfig::pick`]。
+/// 随包的首部件码表（`codes/first-component.qj`）：单字取拆字第一块读音的首字母。选了才用，见 [`AuxCodeSelection::candidates`]。
 pub const FIRST_COMPONENT: &str = "first-component";
 
 /// 码表的扩展名：只认打包过的 `.qj`（TSV 在导入时就转掉了）。
@@ -44,3 +46,6 @@ pub fn list(dir: &Path) -> Vec<(String, PathBuf)> {
     files.sort();
     files
 }
+
+#[cfg(test)]
+mod tests;

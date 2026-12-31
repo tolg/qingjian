@@ -4,7 +4,6 @@ use bamboo_slip::Key;
 use qingjian_core::Language;
 use qingjian_download::Item;
 use qingjian_platform::code_schemes::WUBI86;
-use qingjian_platform::code_tables::STROKE;
 
 use super::Settings;
 
@@ -39,7 +38,7 @@ impl Settings {
         }
     }
 
-    /// 导入完了：之前关掉过的同名词库重新打开（码表改成用刚导入的那张），重扫清单，把结果显示出来。
+    /// 导入完了：之前关掉过的同名词库重新打开（码表用刚导入且兼容的那张），重扫清单，把结果显示出来。
     pub(super) fn imported(&mut self, report: Report) {
         let kind = report.kind;
         let (section, key) = kind.disabled_key();
@@ -55,12 +54,18 @@ impl Settings {
         if kept.len() != disabled.len() {
             self.write_list(section, key, &kept);
         }
-        if kind == Kind::CodeTable
-            && let Some(stem) = report.imported.last()
-        {
-            self.write("aux_code", "scheme", stem.as_str());
-        }
         self.library = Library::scan();
+        if kind == Kind::CodeTable {
+            let choices = self.library.aux_choices(&self.config);
+            if let Some(stem) = report
+                .imported
+                .iter()
+                .rev()
+                .find(|stem| choices.options.iter().any(|e| e.stem == **stem))
+            {
+                self.write("aux_code", choices.key, stem.as_str());
+            }
+        }
         self.notice = Some((kind.slot(), report.lines.join("\n")));
     }
 
@@ -100,39 +105,42 @@ impl Settings {
         }
     }
 
-    /// 执行移除词库或码表：若移除的是当前正在用的辅码码表，自动回退到笔画码。
+    /// 移除正在用的码表时，只更新当前模式，提示实际回退的方案。
     fn remove_entry(&mut self, kind: Kind, stem: &str) {
-        let name = self
+        let entry = self
             .library
             .imported(kind)
             .iter()
-            .find(|entry| entry.stem == stem)
-            .map_or_else(|| stem.to_owned(), |entry| entry.name.clone());
+            .find(|entry| entry.stem == stem);
+        let name = entry.map_or_else(|| stem.to_owned(), |entry| entry.name.clone());
         let active_code = kind == Kind::CodeTable
-            && self.config.aux_code.pick(
-                self.library
-                    .aux_options()
-                    .iter()
-                    .map(|entry| entry.stem.as_str()),
-            ) == Some(stem);
-        match library::remove(kind, stem) {
-            Ok(()) => {
-                if active_code {
-                    self.write("aux_code", "scheme", STROKE);
-                    self.notice = Some((
-                        kind.slot(),
-                        tr_args("codes.removed_used", &[("name", &name)]),
-                    ));
+            && self
+                .library
+                .aux_choices(&self.config)
+                .current
+                .zip(entry)
+                .is_some_and(|(active, removed)| std::ptr::eq(active, removed));
+        let result = library::remove(kind, stem);
+        self.library = Library::scan();
+        let message = match result {
+            Ok(()) if active_code => {
+                let choices = self.library.aux_choices(&self.config);
+                let fallback = choices.current.map(|e| (e.stem.clone(), e.name.clone()));
+                if let Some((id, scheme)) = fallback {
+                    self.write("aux_code", choices.key, id);
+                    tr_args(
+                        "codes.removed_used",
+                        &[("name", &name), ("scheme", &scheme)],
+                    )
                 } else {
-                    self.notice =
-                        Some((kind.slot(), tr_args("common.removed", &[("name", &name)])));
+                    self.write("aux_code", choices.key, "");
+                    tr_args("common.removed", &[("name", &name)])
                 }
             }
-            Err(error) => {
-                self.notice = Some((kind.slot(), error));
-            }
-        }
-        self.library = Library::scan();
+            Ok(()) => tr_args("common.removed", &[("name", &name)]),
+            Err(error) => error,
+        };
+        self.notice = Some((kind.slot(), message));
     }
 
     /// 直接移除一张下载的外语释义表（可随时重新下载，不弹窗）。

@@ -110,7 +110,7 @@ impl Engine {
                 || (self.phonetic
                     && !self.nine_key
                     && !self.stroke
-                    && self.aux_codes.iter().any(|t| t.has_char_codes())))
+                    && self.aux_codes.iter().all(|t| t.supports_per_char())))
             && !self.english_mode
             && !(key == ';' && self.takes_semicolon())
             && self.composition.cursor() >= self.composition.text().len()

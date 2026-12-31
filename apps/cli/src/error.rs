@@ -48,6 +48,9 @@ pub enum CliError {
     #[error("unknown or unreadable auxiliary code scheme: {0}")]
     UnknownAuxScheme(String),
 
+    #[error("per-character mode requires a multi-letter code for an individual character: {0}")]
+    IncompatibleAuxScheme(String),
+
     #[error("cannot encode auxiliary example: {0:?}")]
     AuxExample(qingjian_core::ExampleError),
 

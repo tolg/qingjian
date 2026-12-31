@@ -126,7 +126,7 @@ fn explicit_boundaries_and_semicolon_final_take_priority() {
         Dictionary::parse("先\txian\t9000\n西\txi\t20\n安\tan\t20\n行\txing\t100\n").unwrap(),
     )
     .with_aux_codes(vec![Arc::new(
-        AuxCodeTable::parse("先\ta\n西\tx\n安\tb\n行\tc\n").unwrap(),
+        AuxCodeTable::parse("先\taa\n西\tx\n安\tb\n行\tch\n").unwrap(),
     )]);
     e.set_aux_mode(AuxCodeMode::TriggerPerChar);
     e.set_aux_enabled(true);
@@ -144,6 +144,23 @@ fn explicit_boundaries_and_semicolon_final_take_priority() {
     let q = e.query().unwrap();
     assert_eq!(q.per_char.unwrap().codes, ["c"]);
     assert_eq!(e.commit(&q.candidates.items[0]), "行");
+}
+
+#[test]
+fn single_key_codes_can_still_trigger_whole_word_filtering() {
+    let mut e = engine();
+    e.set_aux_codes(vec![Arc::new(
+        AuxCodeTable::parse("石\ty\n狮\tq\n石狮\tyq\n").unwrap(),
+    )]);
+    feed(&mut e, "uiui");
+    assert!(!e.handle_aux_key(';', None, None));
+    assert!(!e.in_aux());
+    assert_eq!(e.composition().text(), "uiui");
+    e.set_aux_mode(AuxCodeMode::Trigger);
+    assert!(e.handle_aux_key(';', None, None));
+    assert!(e.push_aux_code('y'));
+    assert!(e.push_aux_code('q'));
+    assert_eq!(e.query().unwrap().candidates.items[0].text, "石狮");
 }
 
 #[test]
@@ -311,7 +328,7 @@ fn example_uses_real_codes_and_reports_missing_characters() {
 #[test]
 fn aligned_abbreviations_corrections_and_fuzzy_readings_keep_the_original_keys() {
     let dict = Dictionary::parse("你好吗\tni hao ma\t5000\n你好\tni hao\t9000\n你\tni\t90000\n好\thao\t80000\n吗\tma\t70000\n状态\tzhuang tai\t50000\n").unwrap();
-    let table = AuxCodeTable::parse("你\tn\n好\th\n吗\tm\n状\tz\n态\tt\n").unwrap();
+    let table = AuxCodeTable::parse("你\tni\n好\th\n吗\tm\n状\tz\n态\tt\n").unwrap();
     let mut e = Engine::new(dict).with_aux_codes(vec![Arc::new(table)]);
     e.set_aux_enabled(true);
     e.set_aux_mode(AuxCodeMode::TriggerPerChar);
@@ -364,7 +381,7 @@ fn contact_commit_is_neither_learned_nor_logged() {
     use std::sync::Mutex;
     let log = Arc::new(Mutex::new(Vec::new()));
     let dict = Dictionary::parse("张\tzhang\t9000\n伟\twei\t5000\n").unwrap();
-    let table = AuxCodeTable::parse("张\tz\n伟\tw\n").unwrap();
+    let table = AuxCodeTable::parse("张\tzh\n伟\tw\n").unwrap();
     let mut e = Engine::new(dict)
         .with_aux_codes(vec![Arc::new(table)])
         .with_learner(Box::new(CountingLearner(Default::default())))

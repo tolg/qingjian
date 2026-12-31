@@ -15,7 +15,7 @@ CLAUDE.md 只保留目录地图与规则，这里按 crate / app / tool 记读�
 - 音标显示：英文候选的音标填进 `Candidate::reading`；中文候选的英文译文走 `Sense::pronunciation`，只认单个词的译文。
   英文候选有三条生成路径（`insert_english`、`query_english`、`query_raw`），都经 `Engine::english_candidate`，新加路径漏了它就没有音标。
   `[general] show_english_pronunciation`（缺省关）与 `Frame.english_reading_ipa` 经协议下发：DLL 读不到配置；纯加 `#[serde(default)]` 字段不 bump 协议版本。
-- 辅码码表（`aux_code_table/`，`Kind::AuxCodeTable`）另一套存储，`AuxCodeLookup` 提供前缀匹配、列码和单字码可用性检查；`import_aux_code_table` 导入 Rime `.dict.yaml`（含 `import_tables`），有词无码与非法码进统计返回、不静默跳过。
+- 辅码码表（`aux_code_table/`，`Kind::AuxCodeTable`）另一套存储，`AuxCodeLookup` 提供前缀匹配、列码和逐字补形能力检查。`supports_per_char` 在建表或映射校验时记录是否至少有一个汉字的编码达到两位，词码、标点和多个一位码不计；`import_aux_code_table` 导入 Rime `.dict.yaml`（含 `import_tables`），有词无码与非法码进统计返回、不静默跳过。
   `WordRules` 按 Rime `encoder` 写法从单字码推多字词的码（不落盘，由方案的 `scheme.toml` 给），所以 `code_with_prefix` 返回 `Cow`。
 - 形码码表 `CodeTable`（随包 `wubi86.qj`，`dict-convert pack codetable` 打）：键是编码本身，`.qj` 只是把 TSV 原文装进容器，打开时仍逐行解析、不映射。
   编码打全的词排在同前缀更长编码前；单字母精确码按码表行序（生成器保留上游行序），引擎上下文排序后恢复这组单字的顺序。
@@ -340,7 +340,7 @@ CLAUDE.md 只保留目录地图与规则，这里按 crate / app / tool 记读�
 - `UserDirs`：三个桌面平台共用的用户目录布局（`learning/`、`records/`、`custom/`，本机根下 `clipboard/`、`downloads/`、`cache/`；Windows 本机根是 `%LOCALAPPDATA%\Qingjian`）。`prepare` 建目录并迁移旧版本平铺的文件，输入法与设置程序启动时各调一次；安卓不用它。
 - `extra_dictionaries`、`code_tables`、`aux_schemes`：列出与加载随包 / 导入 / 下载的词库、码表与辅码方案，`snapshot` 只 stat 不解析，给壳轮询。
   桌面、Android 与 iOS 共用 `qingjian_dictionary::select_extra_dictionaries`：`downloads/` 与随包同名词库按版本去重（旧版或未启用领域跳过），`custom/` 一律加载并统一覆盖同名随包或下载副本，且 `general` 不管在哪都标成补充词库。
-  辅码只装一套：`AuxCodeConfig::pick` 选（`[aux_code] scheme`），设置程序下拉框用同一个 `pick`，显示的就是输入法实际用的那套；随包码表（`codes/` 下的笔画与首部件）只收单字，词靠词码规则现算。首部件只在用户选了时才用（`pick` 的缺省与找不到时的回退都跳过它），免得顶掉没选过方案的人在用的笔画或导入码表。
+  辅码只装一套。设置页与输入法共用 `AuxCodeSelection`，热加载同时比较逐字模式和方案。`[aux_code] scheme` 给普通引导键与直接辅码用，首部件需显式选择。逐字补形单独使用 `per_char_scheme`，未选时先试 `scheme`，跳过不支持逐字补形或读不了的表，回退时优先笔画。随包码表只收单字，词码按规则现算。
 - `pipe`（只在 Windows 编）：命名管道的名字、安全描述符与身份校验（#699），Server 与 DLL 共用。管道名带用户 SID 与登录会话号；`client_is_same_user` 要在收到第一帧之后调（先读过数据才能模拟客户端）。
 - `placement`：候选窗与符号面板贴光标行、键位提示贴候选窗、右键菜单贴鼠标各放在哪，macOS 与 Windows 共用；坐标 y 向下，macOS 在 `candidates/screen_rect.rs` 换算。与光标行的间隙由壳给（macOS 4 点，Windows 2 像素再让开主题投影）。macOS 按会话的拼音状态记住候选窗是否在上方，组句中上方仍放得下就留在上方，行内拼音暂时没有候选时也保留，组句结束、形码空码续输重起或失焦时清除。
 - `monitor`（只在 Windows 编）：显示器工作区与缩放查询、按光标所在显示器摆窗口，Server 与 DLL 共用。

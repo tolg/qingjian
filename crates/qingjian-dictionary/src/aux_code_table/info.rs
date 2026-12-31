@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use super::table::AuxCodeTable;
+use super::{AuxCodeLookup, AuxCodeTable};
 
 /// 码表页要显示的元数据：名称、条数、许可、是不是坏文件。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,6 +15,9 @@ pub struct AuxCodeTableInfo {
 
     /// 许可证标识（SPDX）。
     pub license: String,
+
+    /// 可用于逐字补形。
+    pub supports_per_char: bool,
 
     /// 打开失败（不是码表、文件损坏）时为真，界面标红。
     pub broken: bool,
@@ -38,15 +41,17 @@ pub fn aux_code_table_info(path: &Path) -> AuxCodeTableInfo {
                     .unwrap_or(stem),
                 entries: table.len(),
                 license: metadata.map_or_else(String::new, |m| m.license.clone()),
+                supports_per_char: table.supports_per_char(),
                 broken: false,
             }
         }
         Err(error) => {
-            tracing::warn!(file = %path.display(), %error, "码表打不开");
+            tracing::warn!(file = %path.display(), %error, "failed to open auxiliary code table");
             AuxCodeTableInfo {
                 name: stem,
                 entries: 0,
                 license: String::new(),
+                supports_per_char: false,
                 broken: true,
             }
         }

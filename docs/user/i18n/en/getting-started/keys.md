@@ -49,7 +49,7 @@ On Windows and Linux, the Chinese / English switch can also be a tap of `Ctrl` o
 | Open the symbol panel | `↑` while the first candidate is highlighted (in horizontal layout with highlight keys set to `←` / `→`, press `↑` once to move into the pinyin, then again) | Same | — |
 | Advance one character in [Trigger per character](../input/aux-code.md#trigger-per-character) | Press the trigger key again | Press the trigger key again | — |
 | Jump to a character in Trigger per character | Click a character in the unfinished text in your app (where supported) | — | — |
-| Enter auxiliary code | `;` (`Ctrl` + `;` works too) | `;` (`Ctrl` + `;` works too) | — |
+| Enter auxiliary code (per-character mode requires a table with multi-letter character codes) | `;` (`Ctrl` + `;` works too) | `;` (`Ctrl` + `;` works too) | — |
 | Expand to several rows in horizontal layout (enable in Settings) | `↑` / `↓` | `↑` / `↓` | — |
 | Expand to several rows with paging keys in horizontal layout (enable in Settings) | Paging keys | Paging keys | — |
 | Step one row at a time with paging keys when expanded (enable in Settings; turns a screen by default) | Paging keys | Paging keys | — |

@@ -329,16 +329,27 @@ pub fn menu(
                     .position(|(mode, _, _)| *mode == general.aux_code_mode()),
             ),
             Popup::AuxScheme => {
-                let aux = &page.settings.config.aux_code;
-                let options = page.settings.library.aux_options();
-                let ids: Vec<String> = options.iter().map(|entry| entry.stem.clone()).collect();
-                let selected = aux
-                    .pick(ids.iter().map(String::as_str))
-                    .and_then(|id| ids.iter().position(|option| option == id));
+                let choices = page.settings.library.aux_choices(&page.settings.config);
+                let selected = choices.current.and_then(|entry| {
+                    choices
+                        .options
+                        .iter()
+                        .position(|option| option.stem == entry.stem)
+                });
                 (
-                    "scheme",
-                    options.iter().map(|entry| entry.name.clone()).collect(),
-                    strings(ids),
+                    choices.key,
+                    choices
+                        .options
+                        .iter()
+                        .map(|entry| entry.name.clone())
+                        .collect(),
+                    strings(
+                        choices
+                            .options
+                            .iter()
+                            .map(|entry| entry.stem.clone())
+                            .collect(),
+                    ),
                     selected,
                 )
             }

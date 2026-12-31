@@ -368,3 +368,85 @@ fn clipboard_process_reads_the_same_keys() {
         }
     );
 }
+
+#[test]
+fn per_char_menu_filters_tables_and_writes_only_its_own_choice() {
+    use crate::library::Entry;
+
+    let dir = std::env::temp_dir().join(format!("qingjian-aux-menu-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("config.toml");
+    std::fs::write(
+        &path,
+        "[aux_code]\nenabled = true\nscheme = 'first-component'\n",
+    )
+    .unwrap();
+    let mut h = Harness::new(path.clone());
+    h.settings.page = PageId::Input;
+    h.settings.expanded.push(Key::ROOT.child(("branch", "aux")));
+    let entry = |id: &str, supports_per_char| Entry {
+        stem: id.to_owned(),
+        name: id.to_owned(),
+        entries: 1,
+        license: String::new(),
+        version: String::new(),
+        scheme: String::new(),
+        supports_per_char,
+        broken: false,
+    };
+    h.settings.library.bundled_codes = vec![entry("first-component", false), entry("stroke", true)];
+    h.settings.library.codes = vec![entry("one", false), entry("mine", true)];
+    h.settings.library.aux_schemes = vec![entry("words", false)];
+    h.frame();
+
+    let click = |h: &mut Harness, key| {
+        let messages = h.click(key);
+        assert!(!messages.is_empty(), "control was unavailable: {key:?}");
+        h.apply(messages);
+        h.frame();
+    };
+    let mode = Key::ROOT.child(("aux-mode", 0_usize));
+    let scheme = Key::ROOT.child(("aux-scheme", 0_usize));
+    let item = |i: usize| Key::ROOT.child("menu").child(i);
+    let current = |h: &Harness| {
+        h.settings
+            .library
+            .aux_choices(&h.settings.config)
+            .current
+            .map(|e| e.stem.clone())
+    };
+    click(&mut h, mode);
+    click(&mut h, item(2));
+    assert_eq!(current(&h).as_deref(), Some("stroke"));
+    click(&mut h, scheme);
+    assert!(h.interaction.rect(item(1)).is_some());
+    assert!(h.interaction.rect(item(2)).is_none());
+    click(&mut h, item(1));
+    let saved = Config::load(&path).unwrap().aux_code;
+    assert_eq!(saved.per_char_scheme, "mine");
+    assert_eq!(saved.scheme, "first-component");
+
+    for (index, expected) in [(0, "first-component"), (1, "first-component"), (2, "mine")] {
+        click(&mut h, mode);
+        click(&mut h, item(index));
+        assert_eq!(current(&h).as_deref(), Some(expected));
+    }
+    h.settings.library.codes.clear();
+    h.settings.library.bundled_codes.truncate(1);
+    h.frame();
+    assert_eq!(current(&h), None);
+    assert!(
+        h.settings
+            .library
+            .aux_choices(&h.settings.config)
+            .options
+            .is_empty()
+    );
+    assert_eq!(
+        h.settings.library.per_char_hint(&h.settings.config),
+        crate::i18n::tr("input.per_char_unavailable")
+    );
+    assert!(h.click(scheme).is_empty());
+    assert!(h.problems.is_empty(), "{:?}", h.problems);
+    std::fs::remove_dir_all(dir).unwrap();
+}

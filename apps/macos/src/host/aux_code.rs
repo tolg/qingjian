@@ -6,12 +6,12 @@ use super::Host;
 use crate::app::paths;
 
 impl Host {
-    /// 按当前 `[aux_code]` 重装码表，记下这次的配置与文件快照。
+    /// 按当前模式和方案 重装码表，记下这次的配置与文件快照。
     pub fn reload_aux_codes(&mut self) {
-        let config = self.settings.config().aux_code.clone();
+        let config = self.settings.config().aux_selection();
         let sources = aux_sources();
         let tables = sources.load(&config);
-        tracing::info!(count = tables.len(), "辅码码表已装配");
+        tracing::info!(count = tables.len(), "auxiliary code tables configured");
         self.engine.set_aux_codes(tables);
         self.aux_files = sources.snapshot();
         self.applied_aux_code = Some(config);

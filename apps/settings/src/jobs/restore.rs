@@ -143,6 +143,7 @@ mod tests {
             license: String::new(),
             version: String::new(),
             scheme: String::new(),
+            supports_per_char: false,
             broken: false,
         }
     }

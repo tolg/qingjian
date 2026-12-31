@@ -13,7 +13,7 @@ use super::support::{
 fn setup() -> Router {
     let dict = Dictionary::parse("石\tshi\t100\n是\tshi\t500\n狮\tshi\t70\n石狮\tshi shi\t8000\n")
         .unwrap();
-    let table = AuxCodeTable::parse("石\ty\n狮\tq\n是\tr\n").unwrap();
+    let table = AuxCodeTable::parse("石\tyk\n狮\tq\n是\tr\n").unwrap();
     let mut engine = Engine::new(dict).with_aux_codes(vec![Arc::new(table)]);
     engine.set_aux_enabled(true);
     engine.set_aux_mode(AuxCodeMode::TriggerPerChar);

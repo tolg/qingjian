@@ -322,6 +322,7 @@ mod tests {
                 license: "MIT".to_owned(),
                 version: "1.0.0".to_owned(),
                 scheme: String::new(),
+                supports_per_char: false,
                 broken: false,
             },
             Entry {
@@ -331,6 +332,7 @@ mod tests {
                 license: "CC-BY-SA-4.0".to_owned(),
                 version: "1.0.0".to_owned(),
                 scheme: String::new(),
+                supports_per_char: false,
                 broken: false,
             },
         ];

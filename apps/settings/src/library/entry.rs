@@ -17,6 +17,9 @@ pub struct Entry {
     /// 形码词库所属方案名（如「五笔（86）」）；非形码词库为空。
     pub scheme: String,
 
+    /// 辅码表含有多位单字码，其他类型为 false。
+    pub supports_per_char: bool,
+
     /// 打不开的坏文件：照样列出来好让人移除。
     pub broken: bool,
 }

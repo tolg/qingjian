@@ -150,7 +150,7 @@ impl Router {
             chinese_gloss_mtime,
             applied_predict: config.predict.clone(),
             applied_dictionaries: config.dictionaries.clone(),
-            applied_aux_code: config.aux_code.clone(),
+            applied_aux_code: config.aux_selection(),
             dictionary_files,
             glossary_files,
             applied_language: assembly::learning_language(config),
@@ -307,7 +307,7 @@ impl Router {
             .engine
             .set_custom_phrases(config.custom_phrases.clone())
         {
-            tracing::warn!(%error, "自定义短语配置未应用，保持原短语");
+            tracing::warn!(%error, "failed to apply custom phrases, keeping previous phrases");
         }
         // 拼音侧与形码侧一起装配（双拼 / 注音 / 混输都在里面）
         self.reload_schemes(config);
@@ -426,13 +426,14 @@ impl Router {
                 .set_extra_dictionaries(reload.load_dictionaries());
             self.engine.set_base_words(config.dictionaries.base);
         }
-        if config.aux_code != reload.applied_aux_code {
-            reload.applied_aux_code = config.aux_code.clone();
+        let selection = config.aux_selection();
+        if selection != reload.applied_aux_code {
+            reload.applied_aux_code = selection;
             self.reload_aux_codes();
         }
     }
 
-    /// 按当前配置重装辅码码表：`codes/` 目录变了或 `[aux_code]` 变了都走这里。
+    /// 按当前配置重装辅码码表：码表、模式或方案变了都走这里。
     fn reload_aux_codes(&mut self) {
         let Some(reload) = &self.reload else {
             return;
@@ -441,10 +442,52 @@ impl Router {
         if let Some(reload) = &mut self.reload {
             reload.code_files = reload.dirs.code_snapshot();
         }
-        tracing::info!(count = tables.len(), "辅码码表已重装");
+        tracing::info!(count = tables.len(), "auxiliary code tables reloaded");
         self.engine.set_aux_codes(tables);
     }
 }
 
 #[cfg(test)]
 mod traditional_tests;
+
+#[cfg(test)]
+mod aux_tests {
+    use crate::dispatch::{DataDirs, Router, RouterConfig};
+    use qingjian_core::Engine;
+    use qingjian_dictionary::{AuxCodeTable, Dictionary};
+    use qingjian_platform::Config;
+
+    #[test]
+    fn changing_only_aux_mode_reloads_the_right_table() {
+        let dir = std::env::temp_dir().join(format!("qingjian-aux-mode-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (id, source) in [("first-component", "你\tr\n"), ("stroke", "你\tpspzn\n")] {
+            AuxCodeTable::parse(source)
+                .unwrap()
+                .write_qj(&dir.join(format!("{id}.qj")), &Default::default())
+                .unwrap();
+        }
+        let mut cfg = Config::default();
+        cfg.aux_code.enabled = true;
+        cfg.aux_code.scheme = "first-component".to_owned();
+        let dirs = DataDirs {
+            bundled_codes: Some(dir.clone()),
+            ..DataDirs::default()
+        };
+        let engine = Engine::new(Dictionary::default())
+            .with_aux_codes(dirs.aux_sources().load(&cfg.aux_selection()));
+        let mut router = Router::new(engine, RouterConfig::from(&cfg));
+        router.watch_config(&cfg, dir.join("config.toml"), dir.clone(), dirs);
+        for (mode, expected) in [("trigger_per_char", "pspzn"), ("trigger", "r")] {
+            cfg.general.aux_code_mode = mode.to_owned();
+            router.apply_config(&cfg);
+            let tables = router.engine_mut().aux_codes();
+            assert_eq!(
+                tables[0].code_with_prefix("你", "").as_deref(),
+                Some(expected)
+            );
+        }
+        drop(router);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}

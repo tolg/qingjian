@@ -298,6 +298,7 @@ mod tests {
             license: String::new(),
             version: String::new(),
             scheme: String::new(),
+            supports_per_char: false,
             broken: false,
         });
         settings.library.code_words = vec![Entry {
@@ -307,6 +308,7 @@ mod tests {
             license: String::new(),
             version: String::new(),
             scheme: "五笔（86）".to_owned(),
+            supports_per_char: false,
             broken: false,
         }];
 

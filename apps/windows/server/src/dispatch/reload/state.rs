@@ -6,10 +6,8 @@ use std::time::{Instant, SystemTime};
 use qingjian_core::Language;
 use qingjian_dictionary::Dictionary;
 use qingjian_platform::code_schemes;
-use qingjian_platform::code_tables::AuxCodeSources;
-use qingjian_platform::{
-    AuxCodeConfig, DictionariesConfig, UpdateConfig, UserDirs, extra_dictionaries,
-};
+use qingjian_platform::code_tables::{AuxCodeSelection, AuxCodeSources};
+use qingjian_platform::{DictionariesConfig, UpdateConfig, UserDirs, extra_dictionaries};
 use qingjian_predict::PredictConfig;
 use qingjian_translate::DOWNLOADED_DIR;
 
@@ -129,8 +127,8 @@ pub(crate) struct ConfigReload {
     /// 已应用的 `[dictionaries]`。
     pub(super) applied_dictionaries: DictionariesConfig,
 
-    /// 已应用的 `[aux_code]`。
-    pub(super) applied_aux_code: AuxCodeConfig,
+    /// 已应用的辅码模式和方案。
+    pub(super) applied_aux_code: AuxCodeSelection,
 
     /// 已应用的学习语言（`None` 为关）。
     pub(super) applied_language: Option<Language>,

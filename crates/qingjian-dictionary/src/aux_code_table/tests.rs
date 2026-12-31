@@ -42,6 +42,32 @@ fn sample() -> AuxCodeTable {
 }
 
 #[test]
+fn per_char_requires_a_multi_key_code_for_one_character() {
+    let dir = TempDir::new("per-char");
+    for (i, (source, expected)) in [
+        ("", false),
+        ("你说\try\n", false),
+        ("你\tr\n。\tju\nA\talpha\n", false),
+        ("𠮷\tji\n", true),
+        ("你\tr\n你\tp\n说\ty\n你说\try\n", false),
+        ("一\th\n你\tp\n你\tpspzn\n", true),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let table = AuxCodeTable::parse(source).unwrap();
+        assert_eq!(table.supports_per_char(), expected);
+        let path = dir.path().join(format!("{i}.qj"));
+        table.write_qj(&path, &Metadata::default()).unwrap();
+        assert_eq!(
+            AuxCodeTable::open(&path).unwrap().supports_per_char(),
+            expected
+        );
+        assert_eq!(aux_code_table_info(&path).supports_per_char, expected);
+    }
+}
+
+#[test]
 fn pairs_are_sorted_and_deduplicated() {
     let table = AuxCodeTable::from_pairs([
         ("开放".to_owned(), "kf".to_owned()),

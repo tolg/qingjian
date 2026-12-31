@@ -5,10 +5,8 @@ use std::borrow::Cow;
 /// 辅码查询：Core 只认这个接口，不认识码表文件。过滤是反向的：拿候选词逐个问有没有以码段开头的码
 /// （设计见 `docs/design/aux-code.md`）。
 pub trait AuxCodeLookup: Send + Sync {
-    /// 是否有可用于逐字补形的单字码。按需生成单字码的实现默认支持。
-    fn has_char_codes(&self) -> bool {
-        true
-    }
+    /// 至少一个单字有两位或更长的编码，能在同一个字上继续补形。
+    fn supports_per_char(&self) -> bool;
 
     /// `word` 的码里第一个以 `prefix` 开头的，返回那条码本身（显示码取的就是它）。
     ///

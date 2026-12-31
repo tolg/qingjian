@@ -36,6 +36,7 @@ description: 青简的全部设置保存在一个文本配置文件里：位置�
 | `[auto_phrase] enabled` | 输入 → 五笔自动组词 → 自动学习五笔新词 | `true`（默认）/ `false`；只控制五笔连续组词，不影响拼音、双拼、已有词与词频学习 |
 | `[auto_phrase] max_chars` | 输入 → 五笔自动组词 → 最大词长 | 五笔组词最多 2～10 个汉字，默认 4；超出范围按边界值读取，不改变五笔码长，不限制拼音与双拼整段记忆 |
 | `[aux_code] enabled`、`scheme` | 输入 → 辅码 | `scheme` 写码表的文件名或方案的文件夹名，随包笔画码是 `stroke`、首部件是 `first-component` |
+| `[aux_code] per_char_scheme` | 输入 → 辅码方案 | 逐字补形单独使用的方案。留空时先试 `scheme`。必须有至少一个字的编码达到两位，找不到可用方案时优先回退到笔画 |
 | `[general] aux_code_mode` | 输入 → 辅码模式 | `trigger`（引导键，缺省）、`trigger_per_char`（[引导键逐字补形](../input/aux-code.md#引导键逐字补形)）或 `direct`（双拼万象式直接辅码；全拼自动回退引导键） |
 | `[general] aux_code_key` | 输入 → 引导键 | 两种引导键模式共用，缺省 `";"` |
 | `[general] aux_code_gather_key` | 输入 → 聚拢键 | 双拼直接辅码下 4 码后锁定「2+2」单字的键，缺省 `"/"` |

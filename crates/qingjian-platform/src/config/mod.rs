@@ -171,6 +171,11 @@ pub struct Config {
 }
 
 impl Config {
+    /// 桌面输入法与设置页按相同的模式和方案选择辅码。
+    pub fn aux_selection(&self) -> crate::code_tables::AuxCodeSelection {
+        crate::code_tables::AuxCodeSelection::new(&self.aux_code, self.general.aux_code_mode())
+    }
+
     /// 用户给形码方案 `id` 改的按键规则；没改过时全是 `None`。
     pub fn code_rules(&self, id: &str) -> CodeRules {
         self.code.get(id).copied().unwrap_or_default()

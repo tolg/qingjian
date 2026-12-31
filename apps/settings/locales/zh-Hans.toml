@@ -441,7 +441,7 @@ size = "大小"
 footer = "译词的语言在「候选 → 译文」中选择。"
 
 [codes]
-removed_used = "已移除「{name}」，辅码改用笔画"
+removed_used = "已移除「{name}」，辅码改用「{scheme}」"
 footer = "使用的码表在「输入 → 辅码方案」中选择。"
 
 [input]
@@ -500,6 +500,9 @@ aux_mode_info = "引导键按整词筛选，逐字补形按音节分别筛选。
 aux_mode_trigger = "引导键"
 aux_mode_per_char = "引导键逐字补形"
 per_char_filter = "逐字补形要求每段码都匹配。切回原来的模式后会恢复之前的设置。"
+per_char_schemes = "只显示支持单字多位编码的方案。切回其他模式会恢复原来的选择。"
+per_char_unavailable = "逐字补形需要单字多位编码。请选择笔画或导入兼容码表。"
+no_compatible_table = "无可用辅码方案"
 per_char_usage = "先打完拼音，每按一次「{key}」就给下一个字补形。当前字正确时，再按「{key}」跳过并固定它。改好后选整句。"
 per_char_example = "取码示例（{layout}，{scheme}）　施氏食狮史　{keys}。有重码时从候选中选择。"
 per_char_missing = "「{scheme}」缺少「{ch}」的单字码，无法生成示例。"

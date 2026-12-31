@@ -6,8 +6,7 @@ use std::time::SystemTime;
 
 use qingjian_dictionary::{AuxCodeLookup, AuxCodeTable};
 
-use super::{AuxSource, bundled_word_rules};
-use crate::AuxCodeConfig;
+use super::{AuxCodeSelection, AuxSource, bundled_word_rules};
 use crate::aux_schemes;
 use crate::code_schemes::DIR;
 
@@ -50,19 +49,28 @@ impl AuxCodeSources {
         options
     }
 
-    /// 按 `[aux_code] scheme` 挑一套装上；没有可用的、或那套读不了时为空（辅码不触发）。
-    /// 返回列表是 Engine 的接口形状，壳这边至多一张。
-    pub fn load(&self, config: &AuxCodeConfig) -> Vec<Arc<dyn AuxCodeLookup>> {
-        let options = self.options();
-        let Some(id) = config.pick(options.iter().map(|(id, _)| id.as_str())) else {
-            return Vec::new();
-        };
-        if !config.scheme.trim().is_empty() && config.scheme.trim() != id {
-            tracing::warn!(chosen = %config.scheme, fallback = id, "选的辅码找不到，改用这一套");
+    /// 按模式装配一张码表。按优先级逐个打开，找到可用的就停。
+    pub fn load(&self, selection: &AuxCodeSelection) -> Vec<Arc<dyn AuxCodeLookup>> {
+        let options = selection.candidates(self.options(), |(id, _)| id);
+        for (id, source) in &options {
+            if let Some(table) = self.open(id, source)
+                && selection.accepts(table.supports_per_char())
+            {
+                tracing::info!(id, entries = table.len(), "auxiliary code table loaded");
+                return vec![Arc::new(table)];
+            }
         }
-        let Some((_, source)) = options.iter().find(|(option, _)| option == id) else {
-            return Vec::new();
-        };
+        Vec::new()
+    }
+
+    /// 设置页示例与命令行显式点名的码表，找不到时不替换成别的方案。
+    pub fn load_named(&self, id: &str) -> Option<AuxCodeTable> {
+        let options = self.options();
+        let (_, source) = options.iter().find(|(key, _)| key == id)?;
+        self.open(id, source)
+    }
+
+    fn open(&self, id: &str, source: &AuxSource) -> Option<AuxCodeTable> {
         let loaded = match source {
             AuxSource::File(path) if self.is_bundled(path) => {
                 AuxCodeTable::open(path).map(|table| table.with_word_rules(bundled_word_rules()))
@@ -71,16 +79,11 @@ impl AuxCodeSources {
             AuxSource::Scheme(scheme) => AuxCodeTable::from_path(&scheme.table)
                 .map(|table| table.with_word_rules(scheme.words.clone())),
         };
-        match loaded {
-            Ok(table) => {
-                tracing::info!(id, entries = table.len(), "辅码码表已加载");
-                vec![Arc::new(table)]
-            }
-            Err(error) => {
-                tracing::warn!(id, %error, "辅码码表读不了，辅码不生效");
-                Vec::new()
-            }
-        }
+        loaded
+            .inspect_err(|error| {
+                tracing::warn!(id, %error, "failed to load auxiliary code table");
+            })
+            .ok()
     }
 
     fn is_bundled(&self, path: &std::path::Path) -> bool {

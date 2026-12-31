@@ -44,6 +44,11 @@ pub use select::{SelectedDictionary, select_extra_dictionaries};
 pub use tones::{Tones, marked, split_tone, strip_marks};
 pub use word_list::WordList;
 
+/// 是不是汉字（CJK 统一表意文字各区）。
+pub fn is_han(c: char) -> bool {
+    matches!(c as u32, 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x323AF)
+}
+
 /// 随包基础主词库的文件名主干（`base.qj`）：主词库由各壳随包直接加载，不作为附加词库叠加。
 pub const BASE_DICTIONARY: &str = "base";
 

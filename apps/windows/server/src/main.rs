@@ -225,7 +225,7 @@ fn main() -> ExitCode {
             .map(|dir| root.join(dir))
             .find(|dir| dir.is_dir()),
         bundled_schemes_dir: dispatch::find_bundled_schemes(&root),
-        aux_code: config.aux_code.clone(),
+        aux_code: config.aux_selection(),
         user: user.clone(),
         input_log: config.general.input_log,
         ..AssemblySpec::new(&dict)
