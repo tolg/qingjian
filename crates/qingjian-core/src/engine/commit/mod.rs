@@ -30,6 +30,9 @@ impl Engine {
     /// 返回第 `sense` 条释义的译文（0 是第一条，日文不带注音）。候选没有那么多条释义时不动，返回 `None`。
     /// 译词接在西文词后面时前面补一个空格（`word_space_before`），不看自动空格开没开。
     pub fn commit_translation(&mut self, candidate: &Candidate, sense: usize) -> Option<String> {
+        if self.per_char_blocks_commit(Some(candidate)) {
+            return None;
+        }
         let text = candidate
             .translation
             .as_ref()
@@ -53,6 +56,9 @@ impl Engine {
     /// 开了自动空格（[`Self::set_auto_space`]）时与上文、候选内部的中西文交界都补好空格。
     /// 面板开着时上屏的是面板里的条目：记一次使用（私密输入不记），下次打开排进「常用」。
     pub fn commit(&mut self, candidate: &Candidate) -> String {
+        if self.intercept_per_char(candidate) {
+            return String::new();
+        }
         self.invalidate_choice_snapshot();
         if self.take_panel().is_some() && !self.private && !self.is_private_name(&candidate.text) {
             self.panel_history.record(&candidate.text);
@@ -102,7 +108,8 @@ impl Engine {
     ) -> String {
         // 引导键辅码态里候选始终按整段拼音套末尾码段生成；即使光标停在拼音中间，
         // 上屏时也先对齐到末尾再消费，避免只吃前半截把后半段留在缓冲区。
-        if self.aux_code.is_some() {
+        let corrected_per_char = self.per_char.as_ref().is_some_and(|s| s.corrected());
+        if self.in_aux() {
             self.composition.move_end();
         }
         // 「只上屏某个字」挑出来的这一次（见 `Engine::pick_char`）：取走就清，
@@ -113,8 +120,8 @@ impl Engine {
         // 交给应用的仍是 `output` 那份繁体
         let output = candidate.text.clone();
         let restored = self
-            .traditional
-            .restore(&candidate.text)
+            .per_char_original(candidate)
+            .or_else(|| self.traditional.restore(&candidate.text))
             .map(|text| Candidate {
                 text,
                 ..candidate.clone()
@@ -184,7 +191,11 @@ impl Engine {
         // `split` 表示这次上屏接在同一段拼音里前一次上屏之后
         let split = self.chain.same_buffer();
         if !split {
-            let (_, key) = self.whole_scope();
+            let key = if self.in_per_char() {
+                candidate.syllables.concat()
+            } else {
+                self.whole_scope().1
+            };
             self.chain.begin_buffer(key);
         }
         let mut typos = Vec::new();
@@ -325,6 +336,9 @@ impl Engine {
             keys.push(self.aux_code_key);
             keys.push_str(code);
         }
+        if let Some(s) = &self.per_char {
+            keys.push_str(&s.suffix(self.aux_code_key));
+        }
         let log_id = self.log_commit(&keys, &candidate.text, source);
         self.meter_commit(&candidate.text, source, false);
         // 上屏带译词的中文候选：那一刻用户看着这条译词，记进词汇（英文候选的中文释义不是学习语言，不记；
@@ -381,7 +395,7 @@ impl Engine {
             self.composition.move_to(cursor);
         }
         // 上屏即收尾：码段清空、回初始态（数字键与「标点先上屏」都走这里）
-        self.aux_code = None;
+        self.clear_aux();
         let buffer_left = !self.composition.is_empty();
         if candidate.kind != CandidateKind::Code {
             self.chain.clear_code_words();
@@ -442,11 +456,12 @@ impl Engine {
                     let junction = self.chain.same_buffer() && self.chain.previous().is_some();
                     let last = words.len() - 1;
                     for (index, word) in words.iter().enumerate() {
-                        let times = if picked_non_lead || (index == 0 && junction) {
-                            EXPLICIT_TRANSITION_WEIGHT
-                        } else {
-                            1
-                        };
+                        let times =
+                            if corrected_per_char || picked_non_lead || (index == 0 && junction) {
+                                EXPLICIT_TRANSITION_WEIGHT
+                            } else {
+                                1
+                            };
                         self.record_word(
                             &word.text,
                             &word.syllables,
@@ -485,7 +500,7 @@ impl Engine {
             mixed_english_phrase
         } else if buffer_left {
             None
-        } else if split {
+        } else if split || corrected_per_char {
             self.finish_buffer_with(BUFFER_PHRASE_MAX_CHARS, false)
         } else if matches!(
             candidate.kind,

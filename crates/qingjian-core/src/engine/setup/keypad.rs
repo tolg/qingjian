@@ -7,6 +7,7 @@ impl Engine {
     /// 九宫格方案开关（手机 9 键或 14 键，见 [`Self::set_keypad`]）。与双拼、注音一样是输入方案，不是模式。
     pub fn set_nine_key(&mut self, on: bool) {
         if self.nine_key != on {
+            self.per_char = None;
             self.chain.clear_code_words();
         }
         self.nine_key = on;

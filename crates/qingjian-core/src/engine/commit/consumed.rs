@@ -27,6 +27,9 @@ impl Engine {
     /// 纠错生效时按纠正后的拼音算，再按那处编辑换算回原串；双拼按解出的全拼算，再换算回键数。
     pub(in crate::engine) fn consumed_by(&self, candidate: &Candidate) -> (usize, String) {
         let keys = self.composition.scope();
+        if self.in_per_char() {
+            return (keys.len(), candidate.syllables.concat());
+        }
         // 九宫格：按音节长度消耗，学习键用候选自己的拼音（与全拼共用）
         if self.nine_key {
             return (

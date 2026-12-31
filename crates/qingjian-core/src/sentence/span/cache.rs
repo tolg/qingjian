@@ -73,7 +73,17 @@ impl SpanCache {
     /// 同 [`Self::key`]，双拼直接辅码带逐字辅码约束时把各位置的辅码前缀接在后面（`ni hao@r -`）：
     /// 全空时与 [`Self::key`] 相同，与普通词图共享缓存。
     pub fn aux_key(span: &[Vec<SyllablePattern<'_>>], aux: &[Option<&str>]) -> String {
-        let mut key = Self::key(span);
+        Self::constrained_key(span, &[], aux, &[])
+    }
+
+    /// 约束只取本格子覆盖的部分。锁字的读音用于恢复没有独立词条的单字路径。
+    pub(crate) fn constrained_key(
+        span: &[Vec<SyllablePattern<'_>>],
+        tones: &[Option<u8>],
+        aux: &[Option<&str>],
+        locks: &[Option<(char, String)>],
+    ) -> String {
+        let mut key = Self::toned_key(span, tones);
         if aux.iter().any(Option::is_some) {
             key.push('@');
             for (index, code) in aux.iter().enumerate() {
@@ -81,6 +91,12 @@ impl SpanCache {
                     key.push(' ');
                 }
                 key.push_str(code.unwrap_or("-"));
+            }
+        }
+        for (i, lock) in locks.iter().enumerate() {
+            if let Some((ch, reading)) = lock {
+                use std::fmt::Write;
+                let _ = write!(key, "={i}:{ch}:{reading}");
             }
         }
         key

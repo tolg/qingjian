@@ -69,7 +69,7 @@ impl Engine {
     /// 辅码是给删掉的那段拼音敲的，一起清掉。
     pub(super) fn reopen_held_when_emptied(&mut self) {
         if self.composition.is_empty() && self.undo_selection() {
-            self.aux_code = None;
+            self.clear_aux();
         }
     }
 

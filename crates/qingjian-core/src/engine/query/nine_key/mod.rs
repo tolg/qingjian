@@ -159,6 +159,7 @@ impl Engine {
             correction: None,
             held: String::new(),
             aux: None,
+            per_char: None,
             syllable_aux: Vec::new(),
             timings: Timings {
                 parse,

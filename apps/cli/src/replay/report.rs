@@ -48,6 +48,8 @@ pub struct Report {
     pub aux_total: usize,
     pub aux_top1: usize,
 
+    pub per_char: Tally,
+
     /// 旧格式的空行（键与文本都空的原样上屏）。
     pub empty: usize,
 
@@ -200,6 +202,7 @@ impl fmt::Display for Report {
                 self.sessions, self.breaks, self.passthrough_chars
             )?;
         }
+        write_tally(f, "逐字补形按键重查（不含历史锁字与手选）", &self.per_char)?;
         if self.aux_total > 0 {
             writeln!(
                 f,

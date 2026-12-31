@@ -158,9 +158,6 @@ fn replay_commit(
         engine.break_chain();
         return;
     };
-    let tally: &mut Tally = tally;
-    tally.total += 1;
-    tally.note_logged(commit);
     let scope = if commit.scope.is_empty() {
         commit.keys.as_str()
     } else {
@@ -176,6 +173,13 @@ fn replay_commit(
         engine.set_input(scope);
         None
     };
+    let tally: &mut Tally = if engine.in_per_char() {
+        &mut report.per_char
+    } else {
+        tally
+    };
+    tally.total += 1;
+    tally.note_logged(commit);
     let mut query = match engine.query() {
         Ok(query) => query,
         Err(_) => {
@@ -186,14 +190,14 @@ fn replay_commit(
     };
     // 接了后台模型（知意、异步神经重打分）时按壳停顿后的样子量：等分数回来再查一次
     query = crate::rescoring::settled(engine, query);
-    if let Some(reranker) = reranker {
+    if query.per_char.is_none()
+        && let Some(reranker) = reranker
+    {
         reranker.rerank(engine, &mut query, scope);
     }
-    let position = query
-        .candidates
-        .items
-        .iter()
-        .position(|c| c.text == commit.text);
+    let position = query.candidates.items.iter().position(|c| {
+        c.text == commit.text && !query.per_char.as_ref().is_some_and(|f| f.replaces(c))
+    });
     match position {
         Some(0) => tally.top1 += 1,
         Some(index) if index < 5 => tally.top5 += 1,
@@ -237,7 +241,9 @@ fn replay_commit(
         None => engine.clear(),
     }
     // 辅码选词的闭环：学习记完之后，同样的拼音改成纯拼音输入，这个词该排到首选
-    if let Some(pinyin) = pinyin {
+    if query.per_char.is_none()
+        && let Some(pinyin) = pinyin
+    {
         report.aux_total += 1;
         engine.set_input(&pinyin);
         let top1 = engine
@@ -254,24 +260,8 @@ fn replay_commit(
 /// 与壳一样逐个喂键：触发键进辅码态、之后的字母进码段，其余进拼音缓冲区。
 /// 返回 (是否进过辅码态, 进辅码态那一刻的拼音缓冲区)。
 fn feed(engine: &mut Engine, keys: &str) -> (bool, String) {
-    engine.clear();
-    let mut aux = false;
-    let mut pinyin = String::new();
-    for key in keys.chars() {
-        if engine.aux_trigger(key) {
-            engine.enter_aux();
-            aux = true;
-            pinyin = engine.composition().text().to_owned();
-        } else if engine.in_aux() {
-            if !engine.push_aux_code(key) {
-                engine.clear_aux();
-                engine.push(key);
-            }
-        } else {
-            engine.push(key);
-        }
-    }
-    (aux, pinyin)
+    crate::display::feed(engine, keys);
+    (engine.in_aux(), engine.composition().text().to_owned())
 }
 
 /// 回放的错误。

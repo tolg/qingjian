@@ -39,6 +39,7 @@ mod p2c_placement;
 mod pairing;
 mod panel;
 mod panel_translate;
+mod per_char;
 mod perf_u_mode;
 mod polyphone;
 mod privacy;

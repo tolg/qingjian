@@ -326,7 +326,10 @@ impl From<&Config> for RouterConfig {
                     .aux_code
                     .enabled
                     .then(|| match config.general.aux_code_mode() {
-                        qingjian_core::AuxCodeMode::Trigger => config.general.aux_code_key(),
+                        qingjian_core::AuxCodeMode::Trigger
+                        | qingjian_core::AuxCodeMode::TriggerPerChar => {
+                            config.general.aux_code_key()
+                        }
                         qingjian_core::AuxCodeMode::Direct => config.general.aux_code_gather_key(),
                     }),
             ),

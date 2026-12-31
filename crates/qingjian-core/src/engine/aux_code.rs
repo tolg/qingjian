@@ -15,6 +15,9 @@ pub enum AuxCodeMode {
     #[default]
     Trigger,
 
+    /// 引导键逐字补形，每个音节有自己的码段。
+    TriggerPerChar,
+
     /// 万象式直接辅码：双拼下免引导键，第 3 码直接作 1 位辅码参与单字与整句切分，
     /// 4 码后按聚拢键（如 `/`）将前 4 码锁定为「2 码双拼 + 2 码辅码」单字；
     /// 切到全拼时自动回退为引导键模式。
@@ -102,7 +105,12 @@ impl Engine {
             && !self.direct_aux_active()
             && !self.aux_codes.is_empty()
             && key == self.aux_code_key
-            && self.aux_code.is_none()
+            && !self.in_aux()
+            && (self.aux_mode != AuxCodeMode::TriggerPerChar
+                || (self.phonetic
+                    && !self.nine_key
+                    && !self.stroke
+                    && self.aux_codes.iter().any(|t| t.has_char_codes())))
             && !self.english_mode
             && !(key == ';' && self.takes_semicolon())
             && self.composition.cursor() >= self.composition.text().len()
@@ -112,18 +120,25 @@ impl Engine {
     /// 进辅码态：码段清空（候选先不过滤），preedit 多出触发键那一段。
     /// 触发键不进缓冲区，壳在 `;` 特判旁调这里。
     pub fn enter_aux(&mut self) {
+        if self.aux_mode == AuxCodeMode::TriggerPerChar {
+            self.handle_aux_key(self.aux_code_key, None, None);
+            return;
+        }
         // 已经在辅码态里再调一次没有效果：码段原样留着
         self.aux_code.get_or_insert_with(String::new);
     }
 
     /// 码段当前内容；不在辅码态时是空串。
     pub fn aux_code(&self) -> &str {
+        if let Some(s) = &self.per_char {
+            return &s.codes[s.active];
+        }
         self.aux_code.as_deref().unwrap_or_default()
     }
 
     /// 是否在辅码态。码段为空也算：刚敲下触发键、候选还没开始筛，或删空码段停在辅码态（开关开着）。
     pub fn in_aux(&self) -> bool {
-        self.aux_code.is_some()
+        self.aux_code.is_some() || self.in_per_char()
     }
 
     /// 当前的触发键。
@@ -136,6 +151,12 @@ impl Engine {
         if !c.is_ascii_lowercase() {
             return false;
         }
+        if let Some(s) = &mut self.per_char {
+            s.changed();
+            s.unlock();
+            s.codes[s.active].push(c);
+            return true;
+        }
         let Some(code) = self.aux_code.as_mut() else {
             return false;
         };
@@ -146,6 +167,7 @@ impl Engine {
     /// Esc：清码段回拼音态，拼音与候选保持。
     pub fn clear_aux(&mut self) {
         self.aux_code = None;
+        self.per_char = None;
     }
 
     /// 正在筛的码段：辅码态且码段非空时才有。码段空（刚触发或删空停住）不过滤，候选不变。

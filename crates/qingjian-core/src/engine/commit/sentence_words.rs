@@ -17,6 +17,9 @@ impl Engine {
         &self,
         candidate: &Candidate,
     ) -> Option<Vec<sentence::SentenceWord>> {
+        if let Some(words) = self.per_char_words(candidate) {
+            return Some(words);
+        }
         match candidate.kind {
             CandidateKind::Sentence => self.lattice_sentence_words(candidate),
             CandidateKind::Generated => self.generated_sentence_words(candidate),

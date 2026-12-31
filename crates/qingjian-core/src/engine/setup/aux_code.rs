@@ -17,7 +17,7 @@ impl Engine {
     /// 运行时换码表（导入 / 移除 / 开关之后）；顺带退出辅码态并清空词图格子缓存。
     pub fn set_aux_codes(&mut self, tables: Vec<Arc<dyn AuxCodeLookup>>) {
         self.aux_codes = tables;
-        self.aux_code = None;
+        self.clear_aux();
         self.forget_span_cache();
     }
 
@@ -28,18 +28,22 @@ impl Engine {
     /// 换辅码触发键（配置项 `[general] aux_code_key`）。非法的键（含当前翻页键 `page_keys`，
     /// 配置项 `[general] page_keys`）退回缺省 `;`。
     pub fn set_aux_code_key(&mut self, key: char, page_keys: (char, char)) {
-        self.aux_code_key = if is_valid_aux_code_key(key, page_keys) {
+        let next = if is_valid_aux_code_key(key, page_keys) {
             key
         } else {
             DEFAULT_AUX_CODE_KEY
         };
+        if next != self.aux_code_key {
+            self.per_char = None;
+            self.aux_code_key = next;
+        }
     }
 
     /// 换辅码输入模式（配置项 `[general] aux_code_mode`，缺省引导键模式）。
     pub fn set_aux_mode(&mut self, mode: AuxCodeMode) {
         if self.aux_mode != mode {
             self.aux_mode = mode;
-            self.aux_code = None;
+            self.clear_aux();
             self.forget_span_cache();
         }
     }
@@ -76,7 +80,7 @@ impl Engine {
         if self.aux_enabled != enabled {
             self.aux_enabled = enabled;
             if !enabled {
-                self.aux_code = None;
+                self.clear_aux();
             }
             self.forget_span_cache();
         }

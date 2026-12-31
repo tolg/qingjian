@@ -84,6 +84,9 @@ impl Engine {
 
     /// 壳告知应用里光标前的文本（每次查询前给；应用给不出就 `None`，退回本会话历史）。
     pub fn set_rescoring_context(&mut self, before: Option<String>) {
+        if self.rescoring_before != before {
+            self.invalidate_per_char_frame();
+        }
         self.rescoring_before = before;
         self.invalidate_choice_snapshot();
     }

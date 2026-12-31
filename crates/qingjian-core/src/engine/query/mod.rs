@@ -51,6 +51,9 @@ impl Engine {
         direct_aux.strict_choice_filter = false;
         drop(direct_aux);
         self.forget_stale_compose();
+        if let Some(session) = &self.per_char {
+            return Ok(self.finish_query(self.query_per_char(session)));
+        }
         let mut query = if let Some((cached, corrected)) = self.take_choice_snapshot() {
             *self.corrected_alternates.borrow_mut() = corrected;
             cached
@@ -136,6 +139,10 @@ impl Engine {
         // 最后再兜底对齐一次 `[general] english_min_position`，避免设定第 7 位却滑到第 6 位。
         self.place_english(&mut query.candidates.items);
         query.spelled = result::spelling_for(&query.segmentations, query.candidates.items.first());
+        Ok(self.finish_query(query))
+    }
+
+    fn finish_query(&self, mut query: Query) -> Query {
         // 给输入日志留个摘要：上屏时才知道选了什么，这里才知道看到了什么
         // 九宫格没有切分，拼音取拼音行（首选读到的写法），云联想也用它问
         let pinyin = match (&query.correction, &query.typed_display) {
@@ -175,7 +182,8 @@ impl Engine {
         // 繁体输出：出 Core 的最后一步才换，并记下「繁体 → 简体」给上屏还原用。
         // 放在输入日志摘要之后，日志与学习数据一律记简体
         self.traditional.apply(&mut query.candidates);
-        Ok(query)
+        self.remember_per_char(&mut query);
+        query
     }
 
     pub(super) fn query_inner(&self) -> Result<Query, ParseError> {

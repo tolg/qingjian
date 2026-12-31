@@ -6,6 +6,7 @@ mod keypad;
 mod learning;
 pub(in crate::engine) mod mixed_cache;
 mod readings;
+mod shuangpin;
 
 use super::EMOJI_TOTAL;
 use super::{
@@ -21,12 +22,10 @@ use crate::fuzzy::FuzzyRules;
 use crate::history::InputHistory;
 use crate::panel::PanelHistory;
 use crate::sentence::{Interpolation, LanguageModel, Personal, SearchLimits, SentenceScorer};
-use crate::shuangpin::{Layout, Scheme};
 use crate::traditional::{Traditional, TraditionalVariant};
 use qingjian_dictionary::{CodeTable, WordList};
 
 use crate::code_scheme::CodeScheme;
-use std::sync::Arc;
 
 impl Engine {
     /// 设置中文模式的标点转换。
@@ -76,67 +75,6 @@ impl Engine {
     /// 替换中文词条释义表（独立于外语学习译文，给任意中文单字或短语展示释义）。
     pub fn set_chinese_glossary(&mut self, glossary: crate::ChineseGlossary) {
         self.chinese_glossary = glossary;
-    }
-
-    /// 设内置双拼方案，`None` 回到全拼。
-    pub fn set_shuangpin(&mut self, scheme: Option<Scheme>) {
-        self.set_shuangpin_layout(scheme.map(|scheme| Arc::new(scheme.layout().clone())));
-    }
-
-    /// 设双拼键位（内置或用户方案），`None` 回到全拼。纠错缓存按作用域记而作用域的含义变了，一并清掉。
-    pub fn set_shuangpin_layout(&mut self, layout: Option<Arc<Layout>>) {
-        if self.shuangpin != layout {
-            self.chain.clear_code_words();
-            self.invalidate_choice_snapshot();
-        }
-        self.shuangpin = layout;
-        *self.correction_cache.borrow_mut() = None;
-        self.mixed_readings.borrow_mut().clear();
-    }
-
-    pub fn shuangpin(&self) -> Option<&Layout> {
-        self.shuangpin.as_deref()
-    }
-    /// 换双拼 preedit 显示形式：开着时显示原始按键（如 `ljse`），关着（缺省）展开成全拼（`lan'se`）。
-    pub fn set_shuangpin_raw_preedit(&mut self, enabled: bool) {
-        self.shuangpin_raw_preedit = enabled;
-    }
-
-    pub fn shuangpin_raw_preedit(&self) -> bool {
-        self.shuangpin_raw_preedit
-    }
-
-    /// 换双拼候选窗口拼音行的显示形式：开着时显示原始按键，关着（缺省）展开成全拼。
-    pub fn set_shuangpin_raw_window(&mut self, enabled: bool) {
-        self.shuangpin_raw_window = enabled;
-    }
-
-    pub fn shuangpin_raw_window(&self) -> bool {
-        self.shuangpin_raw_window
-    }
-
-    /// 双拼方案下是否同时接受全拼。开着时同一段输入里的音节可以两种打法混用（`wodemingzi`），
-    /// 一边双拼一边全拼的两个人共用一份设置；关着（缺省）只有双拼一种读法。
-    pub fn set_shuangpin_full_pinyin(&mut self, enabled: bool) {
-        self.shuangpin_full_pinyin = enabled;
-        *self.correction_cache.borrow_mut() = None;
-        self.mixed_readings.borrow_mut().clear();
-    }
-
-    pub fn shuangpin_full_pinyin(&self) -> bool {
-        self.shuangpin_full_pinyin
-    }
-
-    /// 双拼方案下是否始终允许简拼（`[general] shuangpin_abbreviation`，#1324）：
-    /// 缺省关，仅在双拼断尾或首音节无法配对时回退简拼；开着时即使输入能完整解成双拼，
-    /// 也允许单键简拼与完整双拼混合切分并参与候选与整句竞争。
-    pub fn set_shuangpin_abbreviation(&mut self, enabled: bool) {
-        self.shuangpin_abbreviation = enabled;
-        *self.correction_cache.borrow_mut() = None;
-    }
-
-    pub fn shuangpin_abbreviation(&self) -> bool {
-        self.shuangpin_abbreviation
     }
 
     /// `u` 模式候选旁要不要那行笔顺 / 读音小字（配置 `[general] u_mode_stroke_hint`，缺省要）。
@@ -199,6 +137,7 @@ impl Engine {
     /// 設置是否啟用注音模式。開啟後鍵盤輸入按大千佈局解析。
     pub fn set_zhuyin_mode(&mut self, on: bool) {
         if self.zhuyin != on {
+            self.per_char = None;
             self.chain.clear_code_words();
         }
         self.zhuyin = on;
@@ -213,6 +152,7 @@ impl Engine {
     /// 设置是否启用笔画模式。开启后缓冲区按笔画（`h`/`s`/`p`/`n`/`z`/`?`/`'`）查询。
     pub fn set_stroke_mode(&mut self, on: bool) {
         if self.stroke != on {
+            self.per_char = None;
             self.chain.clear_code_words();
         }
         self.stroke = on;
@@ -228,6 +168,9 @@ impl Engine {
     /// 变体没变就不重建，建一次要把 OpenCC 的字典装起来。
     pub fn set_traditional(&mut self, variant: TraditionalVariant) {
         if variant != self.traditional.variant() {
+            if let Some(s) = &mut self.per_char {
+                s.changed();
+            }
             self.traditional = Traditional::new(variant);
         }
     }
@@ -294,6 +237,7 @@ impl Engine {
     /// 两边都开是混输，见 [`Self::set_code_scheme`] 与 `query_mixed`。
     pub fn set_phonetic(&mut self, on: bool) {
         if self.phonetic != on {
+            self.per_char = None;
             self.chain.reset();
         }
         self.phonetic = on;
@@ -433,6 +377,7 @@ impl Engine {
     pub fn set_fuzzy(&mut self, rules: FuzzyRules) {
         let changed = self.fuzzy != rules;
         if changed {
+            self.per_char = None;
             self.forget_span_cache();
             self.correction_cache.borrow_mut().take();
             self.fuzzy_trie = Self::build_fuzzy_trie(&rules);
@@ -601,6 +546,9 @@ impl Engine {
     /// 进入 / 离开英文模式。英文模式下 [`Self::query`] 只给英文词表的候选，回车与空格仍由壳原样上屏敲的字母，
     /// 不发云联想，也不把原样上屏记成「不纠这个串」。
     pub fn set_english_mode(&mut self, on: bool) {
+        if on {
+            self.per_char = None;
+        }
         self.english_mode = on;
     }
 

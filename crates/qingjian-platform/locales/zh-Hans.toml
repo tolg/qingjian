@@ -118,3 +118,8 @@ unreadable = "读不了这个文件：既不是青简导出的短语文件，也
 invalid = "这个文件里的设置有错：{error}"
 merge_failed = "合并后的设置读不了：{error}"
 unreadable = "读不了这个文件：{error}"
+
+[per_char]
+replace = "改第{n}字"
+miss = "第{n}字无整句匹配"
+last = "已到最后一个字"

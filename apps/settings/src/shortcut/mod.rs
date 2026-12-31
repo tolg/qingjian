@@ -339,7 +339,10 @@ impl Shortcut {
                 }
                 if config.aux_code.enabled {
                     let active_aux_key = match config.general.aux_code_mode() {
-                        qingjian_core::AuxCodeMode::Trigger => config.general.aux_code_key(),
+                        qingjian_core::AuxCodeMode::Trigger
+                        | qingjian_core::AuxCodeMode::TriggerPerChar => {
+                            config.general.aux_code_key()
+                        }
                         qingjian_core::AuxCodeMode::Direct => config.general.aux_code_gather_key(),
                     };
                     if key == active_aux_key {
@@ -394,7 +397,10 @@ impl Shortcut {
                         return Err(tr_args("shortcut.is_page_key", &[("key", &symbol)]));
                     }
                     let active_aux_key = match config.general.aux_code_mode() {
-                        qingjian_core::AuxCodeMode::Trigger => config.general.aux_code_key(),
+                        qingjian_core::AuxCodeMode::Trigger
+                        | qingjian_core::AuxCodeMode::TriggerPerChar => {
+                            config.general.aux_code_key()
+                        }
                         qingjian_core::AuxCodeMode::Direct => config.general.aux_code_gather_key(),
                     };
                     if symbol == active_aux_key {

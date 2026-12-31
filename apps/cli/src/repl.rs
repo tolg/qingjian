@@ -29,7 +29,7 @@ pub fn run(engine: &mut Engine, limit: usize) -> Result<(), CliError> {
             break;
         }
         if let Ok(index) = line.parse::<usize>() {
-            commit(engine, last.take(), index);
+            last = commit(engine, last, index, limit);
             continue;
         }
         if line == ":raw" {
@@ -60,12 +60,19 @@ fn forget(engine: &mut Engine, last: Option<&Query>, index: usize) {
     }
 }
 
-/// 把上一次查询的第 `index` 个（从 1 数）候选上屏。
-fn commit(engine: &mut Engine, last: Option<Query>, index: usize) {
-    match last.and_then(|q| q.candidates.items.into_iter().nth(index.wrapping_sub(1))) {
-        Some(candidate) => {
-            println!("上屏: {}", engine.commit(&candidate));
-        }
-        None => println!("没有第 {index} 个候选"),
+/// 逐字改字后继续接受序号，只有选整句才结束本轮。
+fn commit(engine: &mut Engine, last: Option<Query>, index: usize, limit: usize) -> Option<Query> {
+    let Some(candidate) = last
+        .as_ref()
+        .and_then(|q| q.candidates.items.get(index.wrapping_sub(1)))
+    else {
+        println!("没有第 {index} 个候选");
+        return last;
+    };
+    let text = engine.commit_presented(last.as_ref(), candidate);
+    if engine.in_per_char() {
+        return display::show_current(engine, limit);
     }
+    println!("上屏: {text}");
+    None
 }

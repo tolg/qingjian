@@ -17,6 +17,7 @@ pub mod input_indicator;
 pub mod logs;
 #[cfg(windows)]
 pub mod monitor;
+pub mod per_char;
 #[cfg(windows)]
 pub mod pipe;
 pub mod placement;

@@ -382,7 +382,9 @@ fn aux_code(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
 fn aux_mode(ui: &mut Ui<Message>, page: &Page) -> Result<NodeId, RenderError> {
     let aux = &page.settings.config.aux_code;
     let current = match page.settings.config.general.aux_code_mode() {
-        qingjian_core::AuxCodeMode::Trigger => tr("input.aux_mode_trigger"),
+        qingjian_core::AuxCodeMode::Trigger | qingjian_core::AuxCodeMode::TriggerPerChar => {
+            tr("input.aux_mode_trigger")
+        }
         qingjian_core::AuxCodeMode::Direct => tr("input.aux_mode_direct"),
     };
     let names = [tr("input.aux_mode_trigger"), tr("input.aux_mode_direct")];

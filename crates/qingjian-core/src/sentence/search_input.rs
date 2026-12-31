@@ -35,6 +35,9 @@ pub struct SearchInput<'a, W, C> {
     /// 与音节位置对齐的逐字辅码前缀约束（供固定切分下的多路径 Viterbi 过滤，空表示不约束）。
     pub aux_constraints: &'a [Option<&'a str>],
 
+    /// 已从本位候选或已显示整句确认的字和读音。即使没有单字词条也可以保留。
+    pub locked_chars: &'a [Option<(char, String)>],
+
     /// DAG 词图里多音节词库词同时满足 ≥2 个未锁定直接辅码边时，每条额外辅码边减免的代价（默认 0）。
     pub aux_word_relief: f64,
 
@@ -66,6 +69,7 @@ where
             tones: &[],
             aux_codes: &[],
             aux_constraints: &[],
+            locked_chars: &[],
             aux_word_relief: 0.0,
             emission: NO_EMISSION,
             limits: SearchLimits::DEFAULT,
@@ -83,6 +87,13 @@ where
     pub fn with_aux_constraints(self, aux_constraints: &'a [Option<&'a str>]) -> Self {
         Self {
             aux_constraints,
+            ..self
+        }
+    }
+
+    pub fn with_locked_chars(self, locked_chars: &'a [Option<(char, String)>]) -> Self {
+        Self {
+            locked_chars,
             ..self
         }
     }

@@ -15,7 +15,7 @@ CLAUDE.md 只保留目录地图与规则，这里按 crate / app / tool 记读�
 - 音标显示：英文候选的音标填进 `Candidate::reading`；中文候选的英文译文走 `Sense::pronunciation`，只认单个词的译文。
   英文候选有三条生成路径（`insert_english`、`query_english`、`query_raw`），都经 `Engine::english_candidate`，新加路径漏了它就没有音标。
   `[general] show_english_pronunciation`（缺省关）与 `Frame.english_reading_ipa` 经协议下发：DLL 读不到配置；纯加 `#[serde(default)]` 字段不 bump 协议版本。
-- 辅码码表（`aux_code_table/`，`Kind::AuxCodeTable`）另一套存储，只有 `AuxCodeLookup::code_with_prefix` 一个查询；`import_aux_code_table` 导入 Rime `.dict.yaml`（含 `import_tables`），有词无码与非法码进统计返回、不静默跳过。
+- 辅码码表（`aux_code_table/`，`Kind::AuxCodeTable`）另一套存储，`AuxCodeLookup` 提供前缀匹配、列码和单字码可用性检查；`import_aux_code_table` 导入 Rime `.dict.yaml`（含 `import_tables`），有词无码与非法码进统计返回、不静默跳过。
   `WordRules` 按 Rime `encoder` 写法从单字码推多字词的码（不落盘，由方案的 `scheme.toml` 给），所以 `code_with_prefix` 返回 `Cow`。
 - 形码码表 `CodeTable`（随包 `wubi86.qj`，`dict-convert pack codetable` 打）：键是编码本身，`.qj` 只是把 TSV 原文装进容器，打开时仍逐行解析、不映射。
   编码打全的词排在同前缀更长编码前；单字母精确码按码表行序（生成器保留上游行序），引擎上下文排序后恢复这组单字的顺序。
@@ -109,9 +109,10 @@ CLAUDE.md 只保留目录地图与规则，这里按 crate / app / tool 记读�
 - 自动上屏与顶字：纯形码用 `auto_commit` / `top`，混输单独用 `mixed_auto_commit` / `mixed_top`（缺省关）；五笔恰好 4 码才判唯一。`composing_code()` 只认纯形码，壳据此让标点先上屏高亮候选、空码时清掉编码。
 - 纯形码下拼音那套靠 `ModeKeys::LETTERLESS` 与 `active_correction` 返回 `None` 关掉；译词、生词、输入日志与学习照常。
 
-**辅码**（`engine/aux_code.rs`、`engine/query/direct_aux/`，设计见 `docs/design/aux-code.md`）
+**辅码**（`engine/aux_code.rs`、`engine/per_char/`、`engine/query/direct_aux/`，设计见 `docs/design/aux-code.md`）
 
-- 两种模式 `[general] aux_code_mode`：引导键（缺省）与双拼直接辅码（全拼自动回退引导键）。引导键模式的码段 `Engine.aux_code` 不进 `Composition`，
+- 逐字补形由 `Engine::handle_aux_key` 接收按键及显示帧，`commit_presented` 核对修订和选择身份。会话按原音节保留码段、锁字和实际分词，码段不进 `Composition`。改字只更新会话，整句提交才走 `CommitChain`。CLI 与设置共用 `per_char_example`，从实际布局和单字表取码。
+- `[general] aux_code_mode` 支持引导键（缺省）、引导键逐字补形与双拼直接辅码（全拼自动回退引导键）。引导键模式的码段 `Engine.aux_code` 不进 `Composition`，
   `[general] aux_code_keep_empty`（缺省开）决定删空后停在辅码态；直接辅码与聚拢键（`aux_code_gather_key`，缺省 `/`）留在 `Composition` 里，在音节-辅码 DAG 上联合求解（单条 3 键辅码边扣 `DIRECT_AUX_PENALTY`，多字词库词同时命中 ≥2 条未锁定辅码边经 `aux_word_relief` 只收 1 份代价；最优路径未用辅码边时回落普通双拼，若存在覆盖整段的直接辅码词库整词则不挤占首选地补到第 2 位；确定辅码切分后沿该音节 + 逐字辅码约束跑多前驱 N-best，接通选词模型字分布与辅码过滤后的 P2C 生成融合，选词重排仅比较吃满整段作用域的辅码候选）。
 - 截断到 `MAX_CANDIDATES` 之前先筛出命中码的候选（#1195）；`[general] aux_code_weighting`（缺省关）关着是过滤、开着是加权（不命中的接在后面，提示候选与补尾只在加权模式下走）。码段非空时跳过整句、英文、快捷、emoji、自定义短语与云联想。
 
@@ -413,6 +414,7 @@ CLAUDE.md 只保留目录地图与规则，这里按 crate / app / tool 记读�
 
 Core 的验证工具，`cargo run -p qingjian-cli -- kaifa`；全部参数见 `--help`（文档在 `args.rs`）。排序、整句、纠错的改动先跑它再合。
 
+- 用 `--shuangpin xiaohe --aux-mode trigger_per_char --aux-scheme stroke --aux-example` 查看取码示例。把最后一个参数换成 `'uiuiuiuiui;nh;pz;pn;pzp;szhp'` 试打。`--aux-table` 可直接指定文件，与 `--aux-scheme` 互斥。逐字补形回放按原始按键重查，无法从日志还原手选和历史首选，结果单列。
 - 评测三件套：`--replay <input-log.jsonl>`（按日志回放，只在内存里学习，`--user-dict` 带上现有学习数据；同时统计上屏后联想的命中）、`--eval-text <文本>`（整句冷启动还原，`--eval-save` 冻结成 `句子\t拼音\t上文` 保证比的是同一份句子）、神经模型那几个见 qingjian-neural 一节。
   性能测试用 release 构建跑 `--typing`（目标每键 10 ms 以内）。
 - 回放按日志每条的 `scheme` 字段切方案（`replay/scheme.rs`），只在方案串变化时才换码表（换一次要克隆 8.9 万条）。日志里是形码但没给 `--code` 时那部分只计数：拿拼音读法喂形码的键会算出像真的、实则无意义的命中率。

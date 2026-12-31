@@ -105,7 +105,7 @@ impl Engine {
         self.pending_predictions
             .retain(|_, pending| is_translation(pending.kind));
         // 辅码态在按码筛词，云端词没有码、进来只会打乱；不发请求，槽位自然收起
-        if self.aux_filter().is_some() {
+        if self.in_per_char() || self.aux_filter().is_some() {
             return None;
         }
         let policy = self.predictor.policy();

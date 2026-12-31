@@ -44,6 +44,8 @@ pub struct AuxCodeTable {
     /// 去重后的词数。
     word_count: usize,
 
+    has_char_codes: bool,
+
     /// `.qj` 里的来历（名称、许可证、署名）；内存里造的没有。
     metadata: Option<Metadata>,
 
@@ -72,9 +74,11 @@ impl AuxCodeTable {
         let mut entries: Vec<CodeEntry> = Vec::with_capacity(rows.len());
         let mut previous: Option<&str> = None;
         let mut word_count = 0;
+        let mut has_char_codes = false;
         for (word, code) in &rows {
             if previous != Some(word.as_str()) {
                 word_count += 1;
+                has_char_codes |= word.chars().count() == 1;
                 previous = Some(word.as_str());
             }
             let word_len = u16::try_from(word.len())
@@ -100,6 +104,7 @@ impl AuxCodeTable {
             entries: Table::Owned(entries),
             index: Table::Owned(index),
             word_count,
+            has_char_codes,
             metadata: None,
             word_rules: WordRules::default(),
         })
@@ -175,6 +180,7 @@ impl AuxCodeTable {
             ));
         }
         let mut word_count = 0;
+        let mut has_char_codes = false;
         let mut previous: Option<&str> = None;
         for entry in entries.iter() {
             let start = entry.word_start as usize;
@@ -199,6 +205,7 @@ impl AuxCodeTable {
                     "code entries are not sorted by word",
                 ));
             }
+            has_char_codes |= word.chars().count() == 1;
             previous = Some(word);
         }
         tracing::debug!(
@@ -213,6 +220,7 @@ impl AuxCodeTable {
             entries,
             index,
             word_count,
+            has_char_codes,
             metadata: Some(container.metadata().clone()),
             word_rules: WordRules::default(),
         })
@@ -315,6 +323,10 @@ impl AuxCodeTable {
 }
 
 impl AuxCodeLookup for AuxCodeTable {
+    fn has_char_codes(&self) -> bool {
+        self.has_char_codes
+    }
+
     fn code_with_prefix<'a>(&'a self, word: &str, prefix: &str) -> Option<Cow<'a, str>> {
         // inherent 的 codes_of 是迭代器版本，这里要用它（别递归回 trait）
         let mut listed = AuxCodeTable::codes_of(self, word).peekable();

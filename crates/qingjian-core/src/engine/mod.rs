@@ -32,8 +32,10 @@ mod misreadings;
 mod mode_keys;
 mod pairing;
 mod panel;
+mod per_char;
 pub(crate) mod prediction;
 mod privacy;
+pub use per_char::{ExampleError, PerCharFrame, per_char_example};
 mod query;
 mod raw;
 mod reading;
@@ -517,6 +519,8 @@ pub struct Engine {
     /// 码段不进 `composition`：它与拼音分段记账、分段画（见 [`AuxSegment`]）。
     aux_code: Option<String>,
 
+    per_char: Option<Box<per_char::Session>>,
+
     /// 辅码总开关（配置项 `[aux_code] enabled`，缺省关）：关着时触发键不进辅码态、纯拼音态也不挂码。
     aux_enabled: bool,
 
@@ -690,6 +694,7 @@ impl Engine {
             panel_language: None,
             panel_translations: TranslationCache::default(),
             aux_code: None,
+            per_char: None,
             aux_enabled: false,
             aux_show: false,
             show_tones: false,

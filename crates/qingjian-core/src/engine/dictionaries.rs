@@ -13,6 +13,7 @@ impl Engine {
     pub fn set_blocked_words(&mut self, words: Vec<BlockedWord>) {
         if words != self.blocked {
             self.blocked = words;
+            self.invalidate_per_char_frame();
             self.invalidate_choice_snapshot();
         }
     }
@@ -117,6 +118,7 @@ impl Engine {
     /// 换掉全部附加词库（导入、移除、开关之后）。格子缓存随之作废。
     pub fn set_extra_dictionaries(&mut self, dictionaries: Vec<Dictionary>) {
         self.extra_dictionaries = dictionaries;
+        self.invalidate_per_char_frame();
         self.forget_span_cache();
     }
 
@@ -131,6 +133,7 @@ impl Engine {
             return;
         }
         self.dictionary.set_chars_only(!on);
+        self.invalidate_per_char_frame();
         self.forget_span_cache();
     }
 

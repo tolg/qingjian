@@ -8,10 +8,32 @@ use super::keys::unit_len_after;
 use super::{Engine, Query};
 
 impl Engine {
+    pub fn move_cursor_left(&mut self) -> bool {
+        self.move_per_char(-1) || self.composition.move_left()
+    }
+
+    pub fn move_cursor_right(&mut self) -> bool {
+        self.move_per_char(1) || self.composition.move_right()
+    }
+
+    pub fn move_cursor_home(&mut self) {
+        if self.move_per_char(isize::MIN) {
+            return;
+        }
+        self.composition.move_home();
+    }
+
+    pub fn move_cursor_end(&mut self) {
+        if self.move_per_char(isize::MAX) {
+            return;
+        }
+        self.composition.move_end();
+    }
+
     /// 光标挪到拼音行（[`Query::marked_text`]）第 `index` 个字之后对应的位置；`query` 是这一帧的查询。
     /// 对不上的写法（见文件头）返回 `false`，光标不动。
     pub fn move_cursor_to_marked(&mut self, query: &Query, index: usize) -> bool {
-        if query.text != self.composition.text() {
+        if self.in_per_char() || query.text != self.composition.text() {
             return false;
         }
         let Some(cursor) = text_cursor(

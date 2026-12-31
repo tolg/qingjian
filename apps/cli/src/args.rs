@@ -65,8 +65,16 @@ pub struct Args {
     #[arg(long)]
     pub aux_table: Vec<PathBuf>,
 
-    /// 辅码输入模式：trigger（引导键，缺省）或 direct（双拼万象式直接辅码）
+    /// 按 id 选 data/generated 下的码表或方案，也查配置旁的 custom/ 目录
+    #[arg(long, conflicts_with = "aux_table")]
+    pub aux_scheme: Option<String>,
+
+    /// 打印当前布局和码表下的「施氏食狮史」按键示例
     #[arg(long)]
+    pub aux_example: bool,
+
+    /// 辅码输入模式：trigger（引导键，缺省）、trigger_per_char（逐字补形）或 direct（双拼直接辅码）
+    #[arg(long, value_parser = ["trigger", "trigger_per_char", "direct"])]
     pub aux_mode: Option<String>,
 
     /// 双拼直接辅码聚拢键（缺省 `/`）
@@ -349,4 +357,24 @@ pub struct Args {
 
     /// 直接查询这些拼音后退出；不给则进入交互模式
     pub inputs: Vec<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn per_char_mode_and_named_table_are_explicit() {
+        let args = Args::try_parse_from([
+            "q",
+            "--aux-mode",
+            "trigger_per_char",
+            "--aux-scheme",
+            "stroke",
+        ])
+        .unwrap();
+        assert_eq!(args.aux_scheme.as_deref(), Some("stroke"));
+        assert!(Args::try_parse_from(["q", "--aux-mode", "typo"]).is_err());
+        assert!(Args::try_parse_from(["q", "--aux-table", "a", "--aux-scheme", "b"]).is_err());
+    }
 }

@@ -19,7 +19,7 @@ impl Engine {
     /// 中文模式下把半角字符转成全角标点；不需要转换返回 `None`。
     pub fn punctuate(&mut self, c: char) -> Option<&'static str> {
         // 组句外敲的标点：辅码态到此结束（壳已经把高亮候选上屏了）
-        self.aux_code = None;
+        self.clear_aux();
         let converted = self.full_width_punctuation_of(c);
         if let Some(text) = converted {
             self.digit_context.clear();
@@ -71,6 +71,7 @@ impl Engine {
     /// 壳告知光标离开了刚才上屏的位置（切换应用、点了别处、停用输入法）：之后上屏的词按句首记。
     /// 上次断开之后有过上屏才往输入日志记一条 `break`，连着失焦几次只记一次。
     pub fn break_chain(&mut self) {
+        self.per_char = None;
         self.chain.reset();
         self.punctuation.note_caret_moved();
         self.punctuation.pairs().clear();
@@ -102,6 +103,7 @@ impl Engine {
 
     /// 焦点进了一个输入框（壳在 IMK `activateServer`、Fcitx focus in 时调）：之前在这个应用里打的字不再当前文。
     pub fn enter_input_box(&mut self) {
+        self.per_char = None;
         self.history.forget_current();
         self.digit_context.clear();
     }
@@ -218,6 +220,7 @@ impl Engine {
 
     /// 同 [`Self::push`]，并带上触屏落点提示。
     pub fn push_with_hint(&mut self, c: char, hint: Option<TouchHint>) {
+        self.per_char = None;
         // 打了新键：退回成数字的音节不再偏向用户之前选的写法
         self.nine_key_unpinned = None;
         if self.composition.is_empty() {
@@ -283,6 +286,9 @@ impl Engine {
 
     /// 退格真正删东西的那部分，与长按保护无关。
     fn backspace_inner(&mut self) -> bool {
+        if self.per_char_backspace() {
+            return true;
+        }
         // 码段只在光标停在拼音段末尾时才轮得到删：光标挪到中间以后，退格该删光标前那个字母
         // （码段原样留着，候选按改过的拼音重算），一直删到光标前没有字母才回头删码段。
         let at_end = self.composition.cursor() >= self.composition.text().len();
@@ -332,7 +338,7 @@ impl Engine {
         self.composition.clear();
         self.held.clear();
         self.take_panel();
-        self.aux_code = None;
+        self.clear_aux();
         self.chain.leave_buffer();
         // 壳给的光标前文只对这段组句有效，下一段第一键再读
         self.rescoring_before = None;
@@ -352,6 +358,7 @@ impl Engine {
     }
 
     pub fn delete_forward(&mut self) -> bool {
+        self.per_char = None;
         self.note_edit();
         let removed = self.composition.delete_forward();
         if removed {
@@ -365,6 +372,7 @@ impl Engine {
     /// 双拼两键一音节，落单的一键单删；英文直输段 / 表达式 / 问字里删最后一段字母或数字，标点一次删一个。
     /// 删空时撤回最后一次选词接着组句。光标在开头时返回 `false`。
     pub fn delete_syllable_backward(&mut self) -> bool {
+        self.per_char = None;
         self.note_edit();
         let cursor = self.composition.cursor();
         let before = &self.composition.text()[..cursor];
@@ -389,6 +397,9 @@ impl Engine {
 
     /// 光标向左跳过一个音节，遇 `'` 连它一起跳过。光标在开头时返回 `false`。
     pub fn move_cursor_syllable_left(&mut self) -> bool {
+        if self.move_per_char(-1) {
+            return true;
+        }
         let cursor = self.composition.cursor();
         let before = &self.composition.text()[..cursor];
         let plain = self.raw_mode()
@@ -407,6 +418,9 @@ impl Engine {
 
     /// 光标向右跳过一个音节，遇 `'` 连它一起跳过。光标在末尾时返回 `false`。
     pub fn move_cursor_syllable_right(&mut self) -> bool {
+        if self.move_per_char(1) {
+            return true;
+        }
         let cursor = self.composition.cursor();
         let after = &self.composition.text()[cursor..];
         let plain = self.raw_mode()
@@ -511,6 +525,9 @@ impl Engine {
     }
 
     fn can_syllable_jump(&self) -> bool {
+        if self.in_per_char() {
+            return false;
+        }
         !(self.composition.is_empty()
             || self.english_mode
             || self.raw_mode()
@@ -599,6 +616,7 @@ impl Engine {
 
     /// 删掉光标前的全部拼音与已选的词（壳里 ⌘⌫），光标后的留着。光标前什么都没有时返回 `false`。
     pub fn delete_to_start(&mut self) -> bool {
+        self.per_char = None;
         self.note_edit();
         let had_held = !self.held.is_empty();
         self.retract_held_learning();
@@ -608,22 +626,6 @@ impl Engine {
             self.chain.note_edit();
         }
         removed
-    }
-
-    pub fn move_cursor_left(&mut self) -> bool {
-        self.composition.move_left()
-    }
-
-    pub fn move_cursor_right(&mut self) -> bool {
-        self.composition.move_right()
-    }
-
-    pub fn move_cursor_home(&mut self) {
-        self.composition.move_home();
-    }
-
-    pub fn move_cursor_end(&mut self) {
-        self.composition.move_end();
     }
 
     /// 是否处在表达式模式（缓冲区以表达式键、缺省 `v` 开头）。此时壳应把数字和运算符也交给 [`Self::push`]，而不是当选词键。
@@ -726,6 +728,7 @@ impl Engine {
 
     /// 用一段完整拼音替换当前缓冲区，供 CLI 和测试一次性喂入。
     pub fn set_input(&mut self, input: &str) {
+        self.per_char = None;
         self.composition.clear();
         self.held.clear();
         for c in input.chars() {
@@ -736,7 +739,7 @@ impl Engine {
     /// 放弃当前拼音，原样返回给壳（通常是用户按回车要上屏字母本身）。
     pub fn take_raw(&mut self) -> String {
         // 回车原样上屏拼音段：码段（没上屏的码）到此结束
-        self.aux_code = None;
+        self.clear_aux();
         // 纠错生效时用户仍按了回车：这个串就是要原样打的，记下来以后不再纠它
         let scope = self.composition.scope().to_owned();
         if !self.english_mode && self.active_correction(&scope).is_some() {

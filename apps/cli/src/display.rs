@@ -12,14 +12,23 @@ const PREDICTION_WAIT: Duration = Duration::from_secs(8);
 ///
 /// 输入里的 `|` 表示光标位置（`ni|hao`），用来验证光标停在中间时的候选。
 pub fn show(engine: &mut Engine, input: &str, limit: usize) -> Option<Query> {
-    let cursor = input.find('|');
-    feed(engine, &input.replace('|', ""));
+    let cursor = input.find('|').filter(|_| engine.aux_code_key() != '|');
+    if cursor.is_some() {
+        feed(engine, &input.replace('|', ""));
+    } else {
+        feed(engine, input);
+    }
     if let Some(cursor) = cursor {
         engine.move_cursor_home();
         for _ in 0..cursor {
             engine.move_cursor_right();
         }
     }
+    show_current(engine, limit)
+}
+
+/// 只改了当前字时保留会话，重新列出可选的整句。
+pub fn show_current(engine: &mut Engine, limit: usize) -> Option<Query> {
     let mut query = match engine.query() {
         // 异步重打分：等后台的分回来再查一次，输出的就是重排后的
         Ok(query) => crate::rescoring::settled(engine, query),
@@ -50,6 +59,11 @@ pub fn show(engine: &mut Engine, input: &str, limit: usize) -> Option<Query> {
             correction.original, correction.segmentation
         );
     }
+    if query.per_char.is_some() {
+        let (segments, _) = qingjian_platform::per_char::window(&query, None, true);
+        let line: String = segments.iter().map(|s| s.text.as_str()).collect();
+        println!("  补形 {line}");
+    }
     if query.candidates.items.is_empty() {
         println!("  （无候选）");
     }
@@ -62,7 +76,16 @@ pub fn show(engine: &mut Engine, input: &str, limit: usize) -> Option<Query> {
         .max()
         .unwrap_or(0);
     for (index, candidate) in query.candidates.items.iter().enumerate().take(limit) {
-        println!("  {:>2}. {}", index + 1, format_candidate(candidate, width));
+        let action = query
+            .per_char
+            .as_ref()
+            .and_then(|f| qingjian_platform::per_char::action(f, candidate))
+            .map_or_else(String::new, |label| format!("  ↳ {label}"));
+        println!(
+            "  {:>2}. {}{action}",
+            index + 1,
+            format_candidate(candidate, width)
+        );
     }
     let hidden = query.candidates.items.len().saturating_sub(limit);
     if hidden > 0 {
@@ -88,16 +111,14 @@ pub fn show(engine: &mut Engine, input: &str, limit: usize) -> Option<Query> {
 pub fn feed(engine: &mut Engine, keys: &str) {
     engine.clear();
     for key in keys.chars() {
-        if engine.aux_trigger(key) {
-            engine.enter_aux();
-        } else if engine.in_aux() {
-            if !engine.push_aux_code(key) {
-                engine.clear_aux();
-                engine.push(key);
-            }
-        } else {
-            engine.push(key);
-        }
+        feed_key(engine, key, None);
+    }
+}
+
+fn feed_key(engine: &mut Engine, key: char, displayed: Option<&Query>) {
+    if !engine.handle_aux_key(key, displayed, None) {
+        engine.clear_aux();
+        engine.push(key);
     }
 }
 
@@ -111,14 +132,12 @@ pub fn show_typing(engine: &mut Engine, input: &str) {
     let mut worst = Duration::ZERO;
     let mut sum = Duration::ZERO;
     let mut keys = 0;
-    for (index, _) in input
-        .char_indices()
-        .skip(1)
-        .chain(std::iter::once((input.len(), ' ')))
-    {
-        let prefix = &input[..index];
-        engine.set_input(prefix);
+    engine.clear();
+    let mut displayed = None;
+    for (index, key) in input.char_indices() {
+        let prefix = &input[..index + key.len_utf8()];
         let key_started = Instant::now();
+        feed_key(engine, key, displayed.take().as_ref());
         let mut query = match engine.query() {
             // 与 show / --eval-text 同口径：等异步选词或异步神经重排返回后再计时，避免漏算后台推理耗时
             Ok(query) => crate::rescoring::settled(engine, query),
@@ -151,6 +170,7 @@ pub fn show_typing(engine: &mut Engine, input: &str) {
             fmt_duration(report.elapsed),
             fmt_duration(total),
         );
+        displayed = Some(query);
     }
     if keys > 0 {
         println!(

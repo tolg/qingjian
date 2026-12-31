@@ -69,6 +69,7 @@ impl Engine {
     pub fn swap_session(&mut self, session: &mut EngineSession) {
         self.chain.clear_code_words();
         session.chain.clear_code_words();
+        self.clear_aux();
         self.cancel_prediction();
         self.set_rescoring_context(None);
         std::mem::swap(&mut self.composition, &mut session.composition);
@@ -131,6 +132,7 @@ impl Engine {
     /// 在隐私边界丢弃当前装入的输入状态。与 [`Self::set_private`] 分开，避免平台壳
     /// 在组句第一帧后报告隐私状态时意外清掉新输入。
     pub fn discard_input(&mut self) {
+        self.clear_aux();
         self.cancel_prediction();
         self.composition.clear();
         self.english_mode = false;

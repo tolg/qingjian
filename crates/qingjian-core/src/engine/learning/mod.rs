@@ -393,6 +393,7 @@ impl Engine {
     /// 轮询磁盘上学习数据是否被设置程序等外部进程修改（删除、导入、清空）；有变化时合并进内存并作废候选缓存。
     pub fn refresh_learning(&mut self) -> bool {
         if self.learner.refresh() {
+            self.invalidate_per_char_frame();
             self.forget_span_cache();
             *self.correction_cache.borrow_mut() = None;
             true

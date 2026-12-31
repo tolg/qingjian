@@ -143,6 +143,9 @@ pub struct Query {
     /// [触发键 `Typed`][码段 `AuxCode`] 两段，候选也已经按码段筛过。
     pub aux: Option<AuxSegment>,
 
+    /// 逐字补形的位置、锁字与可选动作。
+    pub per_char: Option<crate::PerCharFrame>,
+
     /// 双拼直接辅码下主切分各音节对应的辅码（与 `segmentations[0]` 音节逐一对齐，`None` 表示无辅码）。
     /// 非空且 `spelled == 0` 时，preedit 与候选窗拼音行在对应音节后插入 `[aux]`（`MarkedKind::AuxCode`）。
     pub syllable_aux: Vec<Option<String>>,
@@ -190,6 +193,14 @@ impl Query {
     /// 双拼模式且 `shuangpin_raw_preedit` 开启时，返回原始按键（如 `kdfa`）。
     pub fn marked_text(&self) -> String {
         if self.shuangpin_raw_preedit {
+            if self.per_char.is_some() {
+                return self
+                    .raw_segments()
+                    .0
+                    .iter()
+                    .map(|s| s.text.as_str())
+                    .collect();
+            }
             return format!("{}{}", self.held, self.text);
         }
         self.marked_segments()
@@ -267,6 +278,10 @@ impl Query {
         }
         segments.extend(self.pinyin_segments(Some(parts.join("'"))));
         // 光标总在作用域末尾：作用域就是光标前的那段，后面只剩 `Rest`
+        if self.per_char.is_some() {
+            let cursor = crate::PerCharFrame::cursor(&segments);
+            return (segments, cursor);
+        }
         let cursor = segments
             .iter()
             .filter(|s| s.kind != MarkedKind::Rest)
@@ -298,6 +313,11 @@ impl Query {
             if !aux.code.is_empty() {
                 segments.push(MarkedSegment::new(aux.code.clone(), MarkedKind::AuxCode));
             }
+        }
+        if let Some(frame) = &self.per_char {
+            segments.extend(frame.segments());
+            let cursor = crate::PerCharFrame::cursor(&segments);
+            return (segments, cursor);
         }
         let cursor = if after.is_empty() {
             segments.iter().map(|s| s.text.chars().count()).sum()
@@ -392,6 +412,9 @@ impl Query {
                 segments.push(MarkedSegment::new(aux.code.clone(), MarkedKind::AuxCode));
             }
         }
+        if let Some(frame) = &self.per_char {
+            segments.extend(frame.segments());
+        }
         if !self.rest.is_empty() {
             let rest = if segments.is_empty() {
                 self.rest.clone()
@@ -405,6 +428,9 @@ impl Query {
 
     /// 光标在 [`Self::marked_segments`] 拼接文本里的字符下标（候选窗口顶部拼音行使用）。
     pub fn segments_cursor(&self) -> usize {
+        if self.per_char.is_some() {
+            return crate::PerCharFrame::cursor(&self.marked_segments());
+        }
         self.held.chars().count() + self.pinyin_cursor()
     }
 
@@ -453,6 +479,9 @@ impl Query {
     /// 光标在 [`Self::marked_text`] 里的字符下标（给平台层传给宿主应用输入框用的，所以按字符算，不是字节）。
     pub fn marked_cursor(&self) -> usize {
         if self.shuangpin_raw_preedit {
+            if self.per_char.is_some() {
+                return self.raw_segments().1;
+            }
             return self.held.chars().count()
                 + self.text[..self.cursor.min(self.text.len())]
                     .chars()

@@ -419,6 +419,7 @@ impl Engine {
             pinyin_choices: Vec::new(),
             correction,
             aux: self.aux_segment(),
+            per_char: None,
             syllable_aux: Vec::new(),
             held: String::new(),
             timings: Timings {

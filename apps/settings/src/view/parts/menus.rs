@@ -311,7 +311,8 @@ pub fn menu(
             }
             Popup::AuxMode => {
                 let selected = match general.aux_code_mode() {
-                    qingjian_core::AuxCodeMode::Trigger => 0,
+                    qingjian_core::AuxCodeMode::Trigger
+                    | qingjian_core::AuxCodeMode::TriggerPerChar => 0,
                     qingjian_core::AuxCodeMode::Direct => 1,
                 };
                 (

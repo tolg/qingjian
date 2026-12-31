@@ -45,6 +45,12 @@ pub enum CliError {
     #[error("{0} is not a usable aux code scheme directory")]
     AuxScheme(std::path::PathBuf),
 
+    #[error("unknown or unreadable auxiliary code scheme: {0}")]
+    UnknownAuxScheme(String),
+
+    #[error("cannot encode auxiliary example: {0:?}")]
+    AuxExample(qingjian_core::ExampleError),
+
     #[error(transparent)]
     Predict(#[from] PredictError),
 

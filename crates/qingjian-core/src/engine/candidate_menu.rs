@@ -183,7 +183,7 @@ impl Engine {
     ///
     /// 不是中文候选、字数与音节数对不上（云端词、中英混合词）、`index` 越界时返回 `None`。
     pub fn pick_char(&mut self, candidate: &Candidate, index: usize) -> Option<Candidate> {
-        if candidate.kind != CandidateKind::Chinese {
+        if self.in_per_char() || candidate.kind != CandidateKind::Chinese {
             return None;
         }
         let chars: Vec<char> = candidate.text.chars().collect();

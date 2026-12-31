@@ -90,6 +90,7 @@ impl Engine {
             typed_case: None,
             pinyin_choices: radicals,
             aux: None,
+            per_char: None,
             syllable_aux: Vec::new(),
             held: String::new(),
         }

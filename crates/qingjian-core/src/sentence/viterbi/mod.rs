@@ -186,19 +186,24 @@ where
             let span = &positions[start..end];
             let span_tones = input.tones.get(start..end).unwrap_or(&[]);
             let span_aux = input.aux_constraints.get(start..end).unwrap_or(&[]);
-            let has_aux = !input.aux_codes.is_empty() && span_aux.iter().any(Option::is_some);
+            let locks = input.locked_chars.get(start..end).unwrap_or(&[]);
+            let has_aux = locks.iter().any(Option::is_some)
+                || (!input.aux_codes.is_empty() && span_aux.iter().any(Option::is_some));
             let limit = span_limit(span, &limits);
             let (hits, has_longer) = if has_aux {
-                cache.get_or_insert_step(SpanCache::aux_key(span, span_aux), || {
-                    span_candidates_with_step(
-                        input,
-                        span,
-                        start,
-                        span_tones,
-                        span_aux,
-                        limit + EMITTED_SPAN_POOL,
-                    )
-                })
+                cache.get_or_insert_step(
+                    SpanCache::constrained_key(span, span_tones, span_aux, locks),
+                    || {
+                        span_candidates_with_step(
+                            input,
+                            span,
+                            start,
+                            span_tones,
+                            span_aux,
+                            limit + EMITTED_SPAN_POOL,
+                        )
+                    },
+                )
             } else {
                 cache.get_or_insert_step_toned(span, span_tones, || {
                     span_candidates_with_step(
@@ -443,6 +448,11 @@ where
 {
     let alternatives = span.iter().any(|p| p.len() > 1);
     let has_tones = tones.iter().any(Option::is_some);
+    let locks = input
+        .locked_chars
+        .get(start..start + span.len())
+        .unwrap_or(&[]);
+    let locked = locks.iter().any(Option::is_some);
     let filter_aux = !input.aux_codes.is_empty() && aux_span.iter().any(Option::is_some);
     // 得分先算好再排：单字母简拼的格子能命中几千条，比较器里每次查两张表会让排序占掉十几毫秒
     // 词频 0 的生僻字不进词图，用户自己选过的除外：`keneng` 按 `ken eng` 切时有了 鞥 就会读出 肯鞥，压过敲错边读出的 可能
@@ -457,7 +467,15 @@ where
         let mut cached_penalty: f64 = 0.0;
         let longer = dictionary.visit_exact_alt_step(span, |m| {
             let seen = (input.weight)(m.text) + input.personal.count(m.text);
-            if m.frequency == 0 && seen == 0 {
+            if locked
+                && (m.text.chars().count() != locks.len()
+                    || locks.iter().zip(m.text.chars()).any(|(lock, ch)| {
+                        lock.as_ref().is_some_and(|(expected, _)| *expected != ch)
+                    }))
+            {
+                return;
+            }
+            if m.frequency == 0 && seen == 0 && !(locked && span.len() == 1) {
                 return;
             }
             if filter_aux && !lattice::matches_word_aux(input.aux_codes, m.text, aux_span) {
@@ -502,6 +520,24 @@ where
     scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
     scored.dedup_by(|a, b| a.3.text == b.3.text);
     scored.truncate(limit);
+    // 先前从整词里锁定的字可能没有单字条目，不能因为后一个字改码就丢掉它。
+    if scored.is_empty()
+        && let [Some((ch, reading))] = locks
+        && !filter_aux
+    {
+        return (
+            vec![SpanWord {
+                text: ch.to_string(),
+                syllables: vec![reading.clone()],
+                frequency: 1,
+                secondary: false,
+                penalty: 0.0,
+                tone: 0.0,
+                reading: 0.0,
+            }],
+            has_longer,
+        );
+    }
     let words = scored
         .into_iter()
         .map(|(_, penalty, tone, hit)| SpanWord {

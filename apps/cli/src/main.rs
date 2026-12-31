@@ -76,6 +76,18 @@ fn run() -> Result<(), CliError> {
         )?;
         return Ok(());
     }
+    if args.aux_example {
+        let keys = qingjian_core::per_char_example(
+            "shi",
+            "施氏食狮史",
+            engine.shuangpin(),
+            engine.aux_code_key(),
+            engine.aux_codes(),
+        )
+        .map_err(CliError::AuxExample)?;
+        println!("{keys}");
+        return Ok(());
+    }
     // 查码：只看码表，不查词、不进交互
     if !args.aux_query.is_empty() {
         for word in &args.aux_query {
@@ -543,6 +555,7 @@ fn build_engine(args: &Args) -> Result<Engine, CliError> {
         tracing::info!(table = %path.display(), "code scheme loaded");
     }
     let aux_mode = match args.aux_mode.as_deref().map(str::trim) {
+        Some("trigger_per_char") => qingjian_core::AuxCodeMode::TriggerPerChar,
         Some("direct") => qingjian_core::AuxCodeMode::Direct,
         Some("trigger") => qingjian_core::AuxCodeMode::Trigger,
         _ => config.general.aux_code_mode(),
@@ -555,7 +568,26 @@ fn build_engine(args: &Args) -> Result<Engine, CliError> {
         config.general.page_keys(),
     );
     engine.set_aux_keep_empty(config.general.aux_code_keep_empty);
-    if !args.aux_table.is_empty() {
+    engine.set_aux_show(config.general.aux_code_show);
+    if let Some(id) = &args.aux_scheme {
+        let custom = config_path.parent().map(|p| p.join("custom"));
+        let sources = qingjian_platform::code_tables::AuxCodeSources {
+            bundled_codes: Some("data/generated/codes".into()),
+            bundled_schemes: Some("data/generated/schemes".into()),
+            user_codes: custom.as_ref().map(|p| p.join("codes")),
+            user_dir: custom,
+        };
+        if !sources.options().iter().any(|(key, _)| key == id) {
+            return Err(CliError::UnknownAuxScheme(id.clone()));
+        }
+        config.aux_code.scheme.clone_from(id);
+        let tables = sources.load(&config.aux_code);
+        if tables.is_empty() {
+            return Err(CliError::UnknownAuxScheme(id.clone()));
+        }
+        engine.set_aux_codes(tables);
+        engine.set_aux_enabled(true);
+    } else if !args.aux_table.is_empty() {
         let mut tables: Vec<Arc<dyn AuxCodeLookup>> = Vec::new();
         for path in &args.aux_table {
             let table = if path.is_dir() {

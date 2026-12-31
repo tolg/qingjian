@@ -118,3 +118,8 @@ unreadable = "Can't read this file: it's neither a phrase file exported by Qingj
 invalid = "The settings in this file have errors: {error}"
 merge_failed = "The merged settings can't be read: {error}"
 unreadable = "Can't read this file: {error}"
+
+[per_char]
+replace = "Edit #{n}"
+miss = "No sentence matches at #{n}"
+last = "Last character"

@@ -279,17 +279,38 @@ impl Engine {
                 }
             })
             .collect();
+        self.constrained_paths(&patterns, &aux_constraints, &[], &[], &[], want)
+    }
+
+    /// 两种辅码模式共用固定切分后的词图、出字分和重排。额外读法仅来自同一组键位区间。
+    pub(in crate::engine) fn constrained_paths(
+        &self,
+        patterns: &[SyllablePattern<'_>],
+        aux_constraints: &[Option<&str>],
+        locks: &[Option<(char, String)>],
+        tones: &[Option<u8>],
+        readings: &[Segmentation],
+        want: usize,
+    ) -> Vec<Conversion> {
         let dictionaries = self.all_dictionaries();
-        let expanded = self.fuzzy.expand(&patterns);
+        let expanded = self.fuzzy.expand(patterns);
+        let mut positions = expanded.positions();
+        for reading in readings {
+            for (position, alt) in positions.iter_mut().zip(reading.patterns()) {
+                if !position.contains(&alt) {
+                    position.push(alt);
+                }
+            }
+        }
         let k = if self.reranks_paths() {
             RESCORE_PATHS.max(want)
         } else {
             want
         };
-        let table = self.char_table(&patterns);
+        let table = self.char_table(patterns);
         let emission = |start: usize, text: &str, syllables: &[String]| {
             table.as_deref().map_or(0.0, |table| {
-                char_emission(table, &patterns, start, text, syllables)
+                char_emission(table, patterns, start, text, syllables)
             })
         };
         let input = SearchInput::new(
@@ -300,12 +321,14 @@ impl Engine {
             |index, syllable| expanded.cost(index, syllable),
         )
         .with_aux_codes(&self.aux_codes)
-        .with_aux_constraints(&aux_constraints)
+        .with_aux_constraints(aux_constraints)
+        .with_locked_chars(locks)
+        .with_tones(tones)
         .with_emission(&emission)
         .with_limits(self.search_limits);
         let mut paths = sentence::convert_paths(
             &input,
-            &expanded.positions(),
+            &positions,
             true,
             k,
             &mut self.span_cache.borrow_mut(),
@@ -314,7 +337,7 @@ impl Engine {
         if paths.len() > 1 && self.reranks_paths() {
             let floor = paths[0].score - self.neural_margin;
             paths.retain(|p| p.score >= floor);
-            let pinyin_keys: String = lead_edges.iter().map(|e| e.pinyin.as_str()).collect();
+            let pinyin_keys: String = patterns.iter().map(|p| p.text).collect();
             self.rescore_paths(&mut paths, &pinyin_keys);
         }
         paths

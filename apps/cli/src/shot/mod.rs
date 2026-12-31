@@ -143,8 +143,8 @@ fn frame(engine: &mut Engine, options: &Options) -> (Frame, String, usize) {
     if !options.no_translation {
         engine.annotate(&mut query.candidates);
     }
-    let segments: Vec<PreeditSegment> = query
-        .marked_segments()
+    let (parts, cursor) = qingjian_platform::per_char::window(&query, None, true);
+    let segments: Vec<PreeditSegment> = parts
         .into_iter()
         .filter(|segment| !segment.text.is_empty())
         .map(|segment| PreeditSegment {
@@ -157,10 +157,7 @@ fn frame(engine: &mut Engine, options: &Options) -> (Frame, String, usize) {
             },
         })
         .collect();
-    let preedit = (!segments.is_empty()).then(|| Preedit {
-        segments,
-        cursor: query.segments_cursor(),
-    });
+    let preedit = (!segments.is_empty()).then_some(Preedit { segments, cursor });
     let total = query.candidates.items.len();
     let page_size = options.page_size.max(1);
     let pages = total.div_ceil(page_size).max(1);
@@ -172,7 +169,17 @@ fn frame(engine: &mut Engine, options: &Options) -> (Frame, String, usize) {
             .iter()
             .take(page_size)
             .enumerate()
-            .map(|(position, candidate)| row::from_candidate(position, candidate))
+            .map(|(position, candidate)| {
+                let mut row = row::from_candidate(position, candidate);
+                if let Some(label) = query
+                    .per_char
+                    .as_ref()
+                    .and_then(|f| qingjian_platform::per_char::action(f, candidate))
+                {
+                    row.code = Some(format!("[{label}]"));
+                }
+                row
+            })
             .collect(),
         highlighted: (total > 0).then_some(0),
         footer: (pages > 1).then(|| format!("1/{pages}")),
