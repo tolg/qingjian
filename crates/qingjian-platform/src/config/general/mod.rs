@@ -215,7 +215,7 @@ pub struct GeneralConfig {
     ///（`nihao,` 一气打完「你好，」）。缺省关：标点进英文直输段整段原样上屏，与以前一致。
     pub punct_commits: bool,
 
-    /// 辅码输入模式：`trigger`（引导键，缺省）或 `direct`（双拼下免引导键直接辅码，全拼自动回退引导键）。
+    /// 辅码输入模式：`trigger`（引导键，缺省）、`trigger_per_char`（逐字补形）或 `direct`（双拼下免引导键直接辅码，全拼自动回退引导键）。
     /// 用字符串不用枚举：退回旧版本或写错时仅该项回缺省，不让整份配置解析失败。
     pub aux_code_mode: String,
 
@@ -577,6 +577,7 @@ impl GeneralConfig {
     /// 辅码输入模式：`"direct"` 为双拼直接辅码，其余（含空串与 `"trigger"`）为引导键模式。
     pub fn aux_code_mode(&self) -> qingjian_core::AuxCodeMode {
         match self.aux_code_mode.trim() {
+            "trigger_per_char" => qingjian_core::AuxCodeMode::TriggerPerChar,
             "direct" => qingjian_core::AuxCodeMode::Direct,
             "" | "trigger" => qingjian_core::AuxCodeMode::Trigger,
             other => {

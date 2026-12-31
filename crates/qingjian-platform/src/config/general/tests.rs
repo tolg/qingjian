@@ -279,3 +279,23 @@ fn ui_language_defaults_to_simplified_chinese_and_system_follows_the_system() {
     let general: GeneralConfig = toml::from_str("ui_language = \"vi\"\n").unwrap();
     assert_eq!(general.ui_locale(), "vi");
 }
+
+#[test]
+fn aux_mode_preserves_legacy_and_unknown_values() {
+    use qingjian_core::AuxCodeMode;
+    for (value, mode) in [
+        ("trigger", AuxCodeMode::Trigger),
+        ("direct", AuxCodeMode::Direct),
+        ("trigger_per_char", AuxCodeMode::TriggerPerChar),
+        ("unknown", AuxCodeMode::Trigger),
+    ] {
+        let text =
+            format!("aux_code_mode = {value:?}\naux_code_weighting = true\naux_code_key = '/'");
+        let general: GeneralConfig = toml::from_str(&text).unwrap();
+        assert_eq!(general.aux_code_mode(), mode);
+        let saved: GeneralConfig = toml::from_str(&toml::to_string(&general).unwrap()).unwrap();
+        assert_eq!(saved.aux_code_mode, value);
+        assert!(saved.aux_code_weighting);
+        assert_eq!(saved.aux_code_key(), '/');
+    }
+}

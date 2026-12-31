@@ -3,7 +3,8 @@
 use bamboo_slip::taffy::LengthPercentage;
 use bamboo_slip::taffy::{Dimension, FlexDirection, FlexWrap, NodeId, Rect, Size, Style};
 use bamboo_slip::{
-    Branch, Checkbox, RenderError, SettingRow, TextField, Ui, Visual, group, section_title,
+    Branch, Checkbox, RenderError, SettingRow, TextField, Ui, Visual, group, paragraph,
+    section_title,
 };
 use qingjian_core::FuzzyRules;
 use qingjian_platform::{KeyHintMode, Scheme, code_schemes};
@@ -19,7 +20,7 @@ use crate::view::Page;
 use crate::view::parts::actions::with_notice;
 use crate::view::parts::branch::{branch, nested};
 use crate::view::parts::controls::{percent_slider, select, switch, toggle_info, toggle_with};
-use crate::view::parts::menus::{code_options, scheme_options};
+use crate::view::parts::menus::{AUX_MODES, code_options, scheme_options};
 
 /// 自定义模糊音输入框的宽：放得下三四条规则。
 const FUZZY_CUSTOM_WIDTH: f32 = 220.0;
@@ -310,6 +311,7 @@ fn aux_code(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
         aux.enabled,
         false,
     )?;
+    let per_char = general.aux_code_mode() == qingjian_core::AuxCodeMode::TriggerPerChar;
     let direct = general.aux_code_mode() == qingjian_core::AuxCodeMode::Direct;
     let rows = vec![branch(ui, page, "aux", enabled, |ui| {
         let mut children = vec![
@@ -326,12 +328,23 @@ fn aux_code(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
                 ui,
                 page,
                 tr("input.aux_weighting"),
-                Some(tr("input.aux_weighting_info")),
+                Some(if per_char {
+                    tr("input.per_char_filter")
+                } else {
+                    tr("input.aux_weighting_info")
+                }),
                 ("general", "aux_code_weighting"),
-                general.aux_code_weighting,
-                !aux.enabled,
+                !per_char && general.aux_code_weighting,
+                !aux.enabled || per_char,
             )?,
         ];
+        if aux.enabled && per_char {
+            let hint = page.settings.library.per_char_hint(config);
+            children.insert(
+                1,
+                paragraph(ui, theme, &hint, Some(theme.colors.secondary))?,
+            );
+        }
         if !direct {
             children.push(toggle_with(
                 ui,
@@ -378,22 +391,21 @@ fn aux_code(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
     Ok(out)
 }
 
-/// 辅码输入模式：引导键模式或双拼万象式直接辅码（全拼自动回退引导键）。
+/// 辅码模式菜单，逐字用法和示例紧跟在此行下方。
 fn aux_mode(ui: &mut Ui<Message>, page: &Page) -> Result<NodeId, RenderError> {
     let aux = &page.settings.config.aux_code;
-    let current = match page.settings.config.general.aux_code_mode() {
-        qingjian_core::AuxCodeMode::Trigger | qingjian_core::AuxCodeMode::TriggerPerChar => {
-            tr("input.aux_mode_trigger")
-        }
-        qingjian_core::AuxCodeMode::Direct => tr("input.aux_mode_direct"),
-    };
-    let names = [tr("input.aux_mode_trigger"), tr("input.aux_mode_direct")];
+    let mode = page.settings.config.general.aux_code_mode();
+    let names = AUX_MODES.map(|(_, _, name)| tr(name));
+    let current = names[AUX_MODES
+        .iter()
+        .position(|(m, _, _)| *m == mode)
+        .unwrap_or_default()];
     let control = select(
         ui,
         page,
         Popup::AuxMode,
         (current, &names),
-        160.0,
+        210.0,
         !aux.enabled,
     )?;
     SettingRow::new(tr("input.aux_mode"))

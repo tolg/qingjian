@@ -47,6 +47,7 @@ On Windows and Linux, the Chinese / English switch can also be a tap of `Ctrl` o
 | Jump to a syllable by its initial (press again to cycle; can be turned off in Settings) | `⌃ + letter` | `Ctrl + letter` | — |
 | Move the cursor to the start / end | `⌘ + ←` / `⌘ + →`, or `Home` / `End` | `Home` / `End` | `Home` / `End` |
 | Open the symbol panel | `↑` while the first candidate is highlighted (in horizontal layout with highlight keys set to `←` / `→`, press `↑` once to move into the pinyin, then again) | Same | — |
+| Advance one character in [Trigger per character](../input/aux-code.md#trigger-per-character) | Press the trigger key again | Press the trigger key again | — |
 | Enter auxiliary code | `;` (`Ctrl` + `;` works too) | `;` (`Ctrl` + `;` works too) | — |
 | Expand to several rows in horizontal layout (enable in Settings) | `↑` / `↓` | `↑` / `↓` | — |
 | Expand to several rows with paging keys in horizontal layout (enable in Settings) | Paging keys | Paging keys | — |

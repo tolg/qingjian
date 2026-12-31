@@ -233,11 +233,14 @@ fn quick_select_recorders_accept_symbols_and_check_conflicts() {
     config.shortcut.separator = Some('\'');
     // 辅码开着时不能与激活的辅码键撞
     config.aux_code.enabled = true;
-    assert!(
-        Shortcut::SelectSecond
-            .accept(&press(";", Held::default()), &config)
-            .is_err()
-    );
+    for mode in ["trigger", "trigger_per_char"] {
+        config.general.aux_code_mode = mode.into();
+        assert!(
+            Shortcut::SelectSecond
+                .accept(&press(";", Held::default()), &config)
+                .is_err()
+        );
+    }
     assert_eq!(
         Shortcut::SelectSecond.accept(&press(",", Held::default()), &config),
         Ok(",".to_owned())

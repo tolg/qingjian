@@ -300,6 +300,7 @@ impl Feature {
             Self::AuxCode => &[
                 (PageId::Input, "input.aux_enabled"),
                 (PageId::Input, "input.aux_mode"),
+                (PageId::Input, "input.aux_mode_per_char"),
                 (PageId::Input, "shortcut.aux_code_key"),
                 (PageId::Codes, "input.import_code_table"),
             ],

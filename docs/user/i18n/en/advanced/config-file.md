@@ -35,12 +35,14 @@ All settings are kept in one TOML text file, `config.toml`, with a note for ever
 | `[auto_phrase] enabled` | Input → Automatic Wubi phrases → Learn new Wubi phrases automatically | `true` (default) / `false`; only controls consecutive Wubi learning, without affecting Pinyin, Shuangpin, existing words or frequency learning |
 | `[auto_phrase] max_chars` | Input → Automatic Wubi phrases → Maximum phrase length | 2–10 Chinese characters for Wubi phrases, default 4; out-of-range values are clamped; code length is unchanged and Pinyin/Shuangpin phrase memory is unaffected |
 | `[aux_code] enabled`, `scheme` | 输入 → 辅码 (Input → Auxiliary code) | `scheme` is the code table's file name or the scheme's folder name; the bundled stroke code is `stroke` and first component is `first-component` |
-| `[general] aux_code_mode` | 输入 → 辅码模式 (Input → Auxiliary code mode) | `trigger` (default) or `direct` (Wanxiang-style direct auxiliary code for shuangpin; full pinyin falls back to `trigger`) |
+| `[general] aux_code_mode` | 输入 → 辅码模式 (Input → Auxiliary code mode) | `trigger` (default), `trigger_per_char` ([Trigger per character](../input/aux-code.md#trigger-per-character)) or `direct` (Wanxiang-style direct auxiliary code for shuangpin; full pinyin falls back to `trigger`) |
+| `[general] aux_code_key` | 输入 → 引导键 (Input → Trigger key) | Shared by both trigger modes. Defaults to `";"` |
+| `[general] aux_code_weighting` | 输入 → 码段只调顺序，不筛候选 (Input → Reorder only) | Set to `true` to reorder candidates instead of filtering them. Per-character mode ignores this preference until you switch back |
 | `[general] aux_code_gather_key` | 输入 → 聚拢键 (Input → Gather key) | Key pressed after 4 shuangpin keys to lock a 2+2 character in direct mode, default `"/"` |
 | `[general] calendar_shortcuts` | 快捷键 → 日历快捷缩写 (Shortcuts → Calendar shortcuts) | `true` (default) / `false`: whether `rq`, `sj`, `xq`, `jq` and `jr` bring up dates, times, weekdays, solar terms and festivals |
 | `[shortcut] expression`, `question` | 快捷键 → 表达式、问字 (Shortcuts → Expressions, Character lookup) | `"v"`, `"u"` or `"i"`, not the same; `""` turns it off |
 | `[general] v_mode_clipboard_cb` | 快捷键 → v 模式用系统剪贴板作参数 (Shortcuts → Use system clipboard in v mode) | `true` / `false`, default `false`: with it on, the `cb` in `vstat;cb`, `vcol;cb`, `vtrans;sort;cb` becomes the current text of the system clipboard (newlines, spaces, semicolons, commas and tabs split the arguments); off leaves `cb` as an ordinary argument |
-| `[general] aux_code_keep_empty` | 输入 → 码删空后留在辅码 (Input → Stay in auxiliary code when empty) | `false` leaves as soon as the code is empty |
+| `[general] aux_code_keep_empty` | 输入 → 码删空后留在辅码 (Input → Stay in auxiliary code when empty) | `false` leaves as soon as the code is empty. In per-character mode this applies only when clearing the first position with no other positions filled |
 | `[general] traditional_variant` | 候选 → 输出字形 (Candidates → Output characters) | `off`, `taiwan`, `hongkong`, `standard`; `traditional = true` from 0.2.1 and earlier is read as `taiwan` |
 | `[general] emoji`, `kaomoji`, `symbols` | 候选 → emoji / 颜文字 / 符号 (Candidates → emoji / Kaomoji / Symbols) | `0`–`3`, default 3 / 1 / 1; the older `emoji = true / false` means 3 / 0 |
 | `[general] learning` | 候选 → 学习输入习惯 (Candidates → Learn typing habits) | `true` / `false` |

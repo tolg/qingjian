@@ -1,7 +1,7 @@
 ---
 title: Auxiliary code
 order: 7
-description: "Adding a few letters after the pinyin to narrow the candidates to the word you want: turning it on, trigger mode, shuangpin direct auxiliary code, keys, importing code tables, and showing codes on candidates."
+description: "Adding a few letters after the pinyin to narrow the candidates to the word you want: turning it on, trigger mode, per-character codes, shuangpin direct auxiliary code, keys, importing code tables, and showing codes on candidates."
 ---
 
 Paging through candidates to find a word is tedious. Auxiliary code lets you add a few letters after the pinyin to narrow the candidates straight down to the word you want. Supported on macOS and Windows.
@@ -11,7 +11,7 @@ Paging through candidates to find a word is tedious. Auxiliary code lets you add
 Turn on 启用 (Enable) under 设置 → 输入 → 辅码 (Settings → Input → Auxiliary code), and choose a code table under 辅码方案 (Auxiliary code scheme). If you've never chosen one, the bundled stroke code is used. Only one table is used at a time: mixing several would give the same letter different meanings and the filtering would be less clean.
 If it's on but no code table is available, the trigger key does nothing and `;` keeps its usual behaviour.
 
-## How to use it
+## Trigger mode (default)
 
 Type pinyin as usual, then press the trigger key (`;` by default) to enter auxiliary code: the candidates don't change yet, and a `;` appears at the end of the pinyin line.
 Then type the code; with each letter the candidates narrow immediately, leaving only words whose code starts with the letters you typed.
@@ -24,6 +24,19 @@ For example, with the bundled stroke table, 开发's code is `hz` (horizontal, t
 - `Backspace` deletes the last letter of the code; once the code is empty you're still in auxiliary code with all candidates back, and one more press leaves it (with 码删空后留在辅码 (Stay in auxiliary code when empty) off, it leaves as soon as the code is empty). `Esc` clears the code at once.
 - With Shift + 字母 (Shift + letter) set to 进组句 (Join the input), typing a capital letter in auxiliary code is the same as pressing `Esc` first: the code is cleared, you're back to pinyin, and the letter joins the pinyin as usual.
 - Words picked in auxiliary code are remembered too, so next time they rank higher with plain pinyin.
+
+## Trigger per character
+
+To type a whole sentence and correct just a few characters, choose 引导键逐字补形 (Trigger per character) under 设置 → 输入 → 辅码 → 辅码模式 (Settings → Input → Auxiliary code → Auxiliary code mode). This works with full pinyin and shuangpin. The table must include codes for individual characters. Settings shows an example using your layout, table and trigger key.
+
+With Xiaohe shuangpin and the stroke table, type `uiuiuiuiui;nh;pz;pn;pzp;szhp` to find 施氏食狮史. Each segment filters one character. You can enter more strokes without affecting the next character.
+
+- Press `;` to start at the first character. If the first candidate already has the right character, press `;` again to keep it and move on. For example, `uiuiui;;;pn` keeps the first two characters and filters the third.
+- After you enter a code, pressing `;` keeps its prefix. The rest of the sentence can still influence which character appears. To fix a particular character, select a candidate marked 改第几字 (Change character), or highlight a different sentence and press `;`. An extra trigger at the end leaves you on the last character.
+- Changing one character keeps the sentence open. Select a sentence at any time to insert it in one go. For a single syllable, selecting a character inserts it immediately.
+- Use `←`, `→`, `Home` and `End` to move between positions you have opened. `Backspace` deletes a code letter or goes back one position if the segment is empty. Later codes stay in place. If nothing matches, edit the code or press `Esc` once to return to the original pinyin.
+- Every code must match in this mode. Switching back restores your previous preference for reordering candidates. Your own codes remain visible even if you hide codes on candidates.
+- With learning enabled, correcting a character or entering a code and accepting the sentence uses the same learning rules as manual composition, up to 20 characters. Skipping through empty segments or cancelling adds no extra phrase.
 
 ## Trigger key
 
@@ -48,7 +61,7 @@ Two tables are bundled; choose one under 辅码方案 (Auxiliary code scheme). I
 - **首部件 (first component)**: split the character and take the first letter of the first part's reading. A single character has just one letter; a word uses each character's letter. For example, 你 splits into 人 and 尔, so its code is `r`; 说 splits into 言 and 兑, so its code is `y`; 你说 is `ry`.
   The first part isn't always the radical: 到 splits into 至 and 刀, so its code is `z`, from 至. A character that can't be split uses the first letter of its own reading: 马 is `m`, 一 is `y`. The splits are the same ones used for [finding characters by their parts in `u` mode](shortcuts.md).
 
-With both, words of four or more characters use the first three characters and the last one, and words you've created and words in imported dictionaries get codes by the same rule.
+When filtering whole words with either table, words of four or more characters use the first three characters and the last one, and words you've created and words in imported dictionaries get codes by the same rule.
 
 Other code tables have to be obtained yourself and imported: 设置 → 输入 → 码表 → 导入码表 (Settings → Input → Code tables → Import code table) accepts Rime code table files (`.dict.yaml`) and Qingjian `.qj` files.
 When the import finishes, it shows how many entries were read, had codes, had no codes and were skipped, and switches to the table you just imported; to switch back, choose it under 辅码方案 (Auxiliary code scheme). Imported tables are listed in the 码表 (Code tables) group and can be removed.

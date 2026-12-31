@@ -2,7 +2,7 @@
 
 use bamboo_slip::taffy::NodeId;
 use bamboo_slip::{Look, Menu, RenderError, Ui};
-use qingjian_core::{TraditionalVariant, learning_languages};
+use qingjian_core::{AuxCodeMode, TraditionalVariant, learning_languages};
 use qingjian_platform::{
     EmojiCount, GeneralConfig, KeyHintMode, Scheme, ThirdInputMethod, UI_LANGUAGE_DEFAULT,
     UI_LANGUAGE_SYSTEM,
@@ -14,6 +14,17 @@ use crate::message::{Message, Popup, ThemeMessage};
 use crate::support::Feature;
 use crate::view::Page;
 use crate::view::pages::appearance::text::follow_label;
+
+/// 菜单、写回值与选中项按同一张表对应，保留旧选项的顺序。
+pub const AUX_MODES: [(AuxCodeMode, &str, &str); 3] = [
+    (AuxCodeMode::Trigger, "trigger", "input.aux_mode_trigger"),
+    (AuxCodeMode::Direct, "direct", "input.aux_mode_direct"),
+    (
+        AuxCodeMode::TriggerPerChar,
+        "trigger_per_char",
+        "input.aux_mode_per_char",
+    ),
+];
 
 const CODE_OFF_KEY: &str = "off";
 
@@ -309,22 +320,14 @@ pub fn menu(
                         .position(|variant| *variant == current),
                 )
             }
-            Popup::AuxMode => {
-                let selected = match general.aux_code_mode() {
-                    qingjian_core::AuxCodeMode::Trigger
-                    | qingjian_core::AuxCodeMode::TriggerPerChar => 0,
-                    qingjian_core::AuxCodeMode::Direct => 1,
-                };
-                (
-                    "aux_code_mode",
-                    vec![
-                        tr("input.aux_mode_trigger").to_owned(),
-                        tr("input.aux_mode_direct").to_owned(),
-                    ],
-                    strings(vec!["trigger".to_owned(), "direct".to_owned()]),
-                    Some(selected),
-                )
-            }
+            Popup::AuxMode => (
+                "aux_code_mode",
+                AUX_MODES.map(|(_, _, name)| tr(name).to_owned()).to_vec(),
+                strings(AUX_MODES.map(|(_, key, _)| key.to_owned()).to_vec()),
+                AUX_MODES
+                    .iter()
+                    .position(|(mode, _, _)| *mode == general.aux_code_mode()),
+            ),
             Popup::AuxScheme => {
                 let aux = &page.settings.config.aux_code;
                 let options = page.settings.library.aux_options();

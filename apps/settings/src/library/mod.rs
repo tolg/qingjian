@@ -2,6 +2,7 @@
 //! 移除是挪进目录里的 `removed/`，不真删。
 
 mod entry;
+mod example;
 mod glossaries;
 mod kind;
 mod snapshot;
@@ -26,6 +27,8 @@ use qingjian_platform::shuangpin_schemes::{self, ShuangpinSchemeEntry};
 use crate::i18n::{tr, tr_args};
 use crate::system::paths;
 use snapshot::Snapshot;
+
+type CachedExample = ((String, String, char), String);
 
 #[derive(Debug, Clone, Default)]
 pub struct Library {
@@ -63,6 +66,8 @@ pub struct Library {
 
     /// 扫这一次时用户目录里的文件。
     pub(crate) snapshot: Snapshot,
+
+    pub(crate) example: std::cell::RefCell<Option<CachedExample>>,
 }
 
 impl Library {
@@ -96,6 +101,7 @@ impl Library {
             glossary_languages: glossaries::available(),
             bundled_glossary_languages: glossaries::bundled_languages(),
             snapshot,
+            example: Default::default(),
         }
     }
 
@@ -141,6 +147,7 @@ impl Library {
 
     /// 只重扫方案，切回窗口与进「输入」页时用。形码与双拼只读 `scheme.toml`；辅码方案要数条数，读一遍码表。
     pub fn rescan_schemes(&mut self) {
+        self.example.get_mut().take();
         self.aux_schemes = scan_aux_schemes();
         self.code_schemes = scan_code_schemes();
         self.shuangpin_schemes = scan_shuangpin_schemes();
