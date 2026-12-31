@@ -91,7 +91,11 @@ impl Engine {
                 } else {
                     CandidateKind::Sentence
                 };
-                items.push(self.per_char_candidate(&path.text, path.syllables.clone(), kind, ""));
+                items.push(Self::per_char_candidate(
+                    &path.text,
+                    path.syllables.clone(),
+                    kind,
+                ));
                 if items.len() == SENTENCES {
                     break;
                 }
@@ -120,11 +124,10 @@ impl Engine {
             .sort_by_cached_key(|m| std::cmp::Reverse((self.learner.weight(m.text), m.frequency)));
         for hit in singles {
             if seen.insert(hit.text.to_owned()) {
-                items.push(self.per_char_candidate(
+                items.push(Self::per_char_candidate(
                     hit.text,
                     hit.syllables().map(str::to_owned).collect(),
                     CandidateKind::Chinese,
-                    prefix,
                 ));
             }
         }
@@ -149,19 +152,29 @@ impl Engine {
                 .unwrap_or(s.active)
         });
         let choices = items
-            .iter()
+            .iter_mut()
             .enumerate()
-            .map(|(i, c)| Choice {
-                display: c.text.clone(),
-                original: c.text.clone(),
-                kind: c.kind,
-                syllables: c.syllables.clone(),
-                words: paths
-                    .iter()
-                    .find(|p| p.text == c.text && p.syllables == c.syllables)
-                    .map(|p| p.words.clone())
-                    .unwrap_or_default(),
-                replace: n > 1 && i >= whole,
+            .map(|(i, c)| {
+                // 原候选和新路径共用同一规则。单音节的单字可以直接上屏，也能按码筛选。
+                let replace = n > 1 && i >= whole;
+                c.aux_code = if self.aux_show && (replace || n == 1) {
+                    self.matching_code(&c.text, prefix)
+                        .map(|code| code.into_owned())
+                } else {
+                    None
+                };
+                Choice {
+                    display: c.text.clone(),
+                    original: c.text.clone(),
+                    kind: c.kind,
+                    syllables: c.syllables.clone(),
+                    words: paths
+                        .iter()
+                        .find(|p| p.text == c.text && p.syllables == c.syllables)
+                        .map(|p| p.words.clone())
+                        .unwrap_or_default(),
+                    replace,
+                }
             })
             .collect::<Vec<_>>();
         q.per_char = Some(PerCharFrame {
@@ -188,23 +201,12 @@ impl Engine {
         q
     }
 
-    fn per_char_candidate(
-        &self,
-        text: &str,
-        syllables: Vec<String>,
-        kind: CandidateKind,
-        prefix: &str,
-    ) -> Candidate {
-        let aux_code = if self.aux_show {
-            self.matching_code(text, prefix).map(|c| c.into_owned())
-        } else {
-            None
-        };
+    fn per_char_candidate(text: &str, syllables: Vec<String>, kind: CandidateKind) -> Candidate {
         Candidate {
             text: text.to_owned(),
             syllables,
             kind,
-            aux_code,
+            aux_code: None,
             reading: None,
             translation: None,
             comment: None,

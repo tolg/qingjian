@@ -175,6 +175,11 @@ impl Engine {
         self.aux_code.as_deref().filter(|code| !code.is_empty())
     }
 
+    /// 逐字补形只在触发后编辑当前字，拼音阶段的整词码和单字码都不能直接输入。
+    pub(super) fn show_idle_aux_codes(&self) -> bool {
+        self.aux_show && !(self.aux_enabled && self.aux_mode == AuxCodeMode::TriggerPerChar)
+    }
+
     /// 码表插桩：`word` 有没有以 `prefix` 开头的码，有就返回命中的那条（多张表按注入顺序取第一条）。
     pub(super) fn matching_code<'a>(&'a self, word: &str, prefix: &str) -> Option<Cow<'a, str>> {
         self.aux_codes

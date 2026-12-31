@@ -73,4 +73,6 @@ For how to write a code table file, and how to let a table that only covers sing
 ## Showing codes on candidates
 
 With 设置 → 输入 → 辅码 → 候选上显示码 (Settings → Input → Auxiliary code → Show codes on candidates) on, the code is shown in square brackets right after the candidate, for example `鹤[rbm] crane`.
-You can see it without entering auxiliary code: while typing plain pinyin, each candidate carries its code so you can learn them as you go; in auxiliary code it shows the code that matches what you've typed.
+
+- In **Trigger per character**, codes stay hidden until you press the trigger. Only single-character candidates for the current position show usable codes. Words and sentences have no code labels.
+- In regular trigger mode, you can see a candidate’s code as you type pinyin. Once you start entering a code, the label shows a code matching what you’ve entered.

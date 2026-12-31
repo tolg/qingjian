@@ -536,3 +536,80 @@ fn clicking_the_last_of_forty_characters_keeps_the_other_thirty_nine() {
         chars.iter().collect::<String>()
     );
 }
+
+#[test]
+fn code_hints_only_identify_usable_single_characters_after_trigger() {
+    let mut e = engine();
+    e.set_aux_show(true);
+    feed(&mut e, "uiui");
+    let before = e.query().unwrap();
+    assert!(before.candidates.items.iter().any(|c| c.text == "石狮"));
+    assert!(before.candidates.items.iter().all(|c| c.aux_code.is_none()));
+    assert!(!e.shows_candidate_code());
+    feed(&mut e, ";");
+    for input in ["", "y", ";", "p"] {
+        feed(&mut e, input);
+        let q = e.query().unwrap();
+        let frame = q.per_char.as_ref().unwrap();
+        assert!(e.shows_candidate_code());
+        assert!(q.candidates.items.iter().any(|c| c.text == "石狮"));
+        for c in &q.candidates.items {
+            if !frame.replaces(c) {
+                assert_eq!(c.aux_code, None, "{}", c.text);
+            }
+        }
+        let text = if frame.active == 0 { "石" } else { "狮" };
+        let item = q.candidates.items.iter().find(|c| c.text == text).unwrap();
+        let code = item.aux_code.as_deref().unwrap();
+        assert!(code.starts_with(e.aux_code()));
+        match input {
+            "p" => assert_eq!(code, "pzpss"),
+            ";" => assert!(matches!(code, "q" | "pzpss")),
+            _ => assert_eq!(code, "y"),
+        }
+    }
+    e.set_aux_show(false);
+    let hidden = e.query().unwrap();
+    assert!(hidden.candidates.items.iter().all(|c| c.aux_code.is_none()));
+    assert!(hidden.marked_text().contains("[p]"));
+    e.clear_aux();
+    e.set_aux_show(true);
+    e.set_aux_mode(AuxCodeMode::Trigger);
+    assert!(e.shows_candidate_code());
+    let plain = e.query().unwrap();
+    let word = plain
+        .candidates
+        .items
+        .iter()
+        .find(|c| c.text == "石狮")
+        .unwrap();
+    assert_eq!(word.aux_code.as_deref(), Some("yq"));
+}
+
+#[test]
+fn one_syllable_shows_the_single_code_only_while_editing() {
+    let mut e = engine();
+    e.set_aux_show(true);
+    feed(&mut e, "ui");
+    assert!(
+        e.query()
+            .unwrap()
+            .candidates
+            .items
+            .iter()
+            .all(|c| c.aux_code.is_none())
+    );
+    feed(&mut e, ";");
+    let q = e.query().unwrap();
+    let stone = q.candidates.items.iter().find(|c| c.text == "石").unwrap();
+    assert_eq!(stone.aux_code.as_deref(), Some("y"));
+    e.clear_aux();
+    assert!(
+        e.query()
+            .unwrap()
+            .candidates
+            .items
+            .iter()
+            .all(|c| c.aux_code.is_none())
+    );
+}

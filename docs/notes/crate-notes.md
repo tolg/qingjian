@@ -111,7 +111,7 @@ CLAUDE.md 只保留目录地图与规则，这里按 crate / app / tool 记读�
 
 **辅码**（`engine/aux_code.rs`、`engine/per_char/`、`engine/query/direct_aux/`，设计见 `docs/design/aux-code.md`）
 
-- 逐字补形由 `Engine::handle_aux_key` 接收按键及显示帧，`commit_presented` 核对修订和选择身份。会话按原音节保留码段、锁字和实际分词，码段不进 `Composition`。编辑时只保留上次整句首选的原字，无匹配时供预编辑行显示。词库或过滤条件变化时清除这份参考文字。改字只更新会话，整句提交才走 `CommitChain`。CLI 与设置共用 `per_char_example`，从实际布局和单字表取码。
+- 逐字补形由 `Engine::handle_aux_key` 接收按键及显示帧，`commit_presented` 核对修订和选择身份。会话按原音节保留码段、锁字和实际分词，码段不进 `Composition`。编辑时只保留上次整句首选的原字，无匹配时供预编辑行显示。词库或过滤条件变化时清除这份参考文字。逐字模式按引导键前不挂辅码，进入后只给当前单字挂匹配前缀的码。改字只更新会话，整句提交才走 `CommitChain`。CLI 与设置共用 `per_char_example`，从实际布局和单字表取码。
 - `[general] aux_code_mode` 支持引导键（缺省）、引导键逐字补形与双拼直接辅码（全拼自动回退引导键）。引导键模式的码段 `Engine.aux_code` 不进 `Composition`，
   `[general] aux_code_keep_empty`（缺省开）决定删空后停在辅码态；直接辅码与聚拢键（`aux_code_gather_key`，缺省 `/`）留在 `Composition` 里，在音节-辅码 DAG 上联合求解（单条 3 键辅码边扣 `DIRECT_AUX_PENALTY`，多字词库词同时命中 ≥2 条未锁定辅码边经 `aux_word_relief` 只收 1 份代价；最优路径未用辅码边时回落普通双拼，若存在覆盖整段的直接辅码词库整词则不挤占首选地补到第 2 位；确定辅码切分后沿该音节 + 逐字辅码约束跑多前驱 N-best，接通选词模型字分布与辅码过滤后的 P2C 生成融合，选词重排仅比较吃满整段作用域的辅码候选）。
 - 截断到 `MAX_CANDIDATES` 之前先筛出命中码的候选（#1195）；`[general] aux_code_weighting`（缺省关）关着是过滤、开着是加权（不命中的接在后面，提示候选与补尾只在加权模式下走）。码段非空时跳过整句、英文、快捷、emoji、自定义短语与云联想。

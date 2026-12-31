@@ -73,13 +73,14 @@ impl Engine {
     /// 候选窗要不要把 [`crate::Candidate::aux_code`] 画出来。
     ///
     /// - 引导键辅码态里只看 `[general] aux_code_show`（关着时筛码仍不把辅码画到候选旁）；
+    /// - 逐字补形触发前隐藏辅码，形码方案自己的显示设置仍然生效。
     /// - 其余状态里，开了 `[general] aux_code_show`、当前形码方案开了 `[code.<id>] show_code`，
     ///   或纯 86 五笔正在用 `z` 临时拼音反查，都显示。
     pub fn shows_candidate_code(&self) -> bool {
         if self.in_aux() {
             return self.aux_show;
         }
-        self.aux_show
+        self.show_idle_aux_codes()
             || self.code.as_ref().is_some_and(|scheme| scheme.show_code)
             || self.wubi_temp_pinyin(self.composition.scope()).is_some()
     }
