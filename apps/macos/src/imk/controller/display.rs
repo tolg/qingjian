@@ -51,7 +51,7 @@ impl QingjianInputController {
                     cursor = query.marked_cursor();
                     preedit =
                         Preedit::from_marked(&query.marked_segments(), query.segments_cursor());
-                    let candidates = std::mem::take(&mut query.candidates.items);
+                    let candidates = h.engine.take_display_candidates(&mut query);
                     (candidates, Some(query))
                 })
                 .unwrap_or_default();

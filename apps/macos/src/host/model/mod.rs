@@ -224,7 +224,7 @@ impl Host {
         if !self.engine.poll_rescoring() {
             // 等太久多半是前文变了（上屏后接着打下一段）、结果作废；真卡住也只是这轮不重排
             if self.rescore.expired() {
-                tracing::debug!("等本地整句模型超时，本轮不重排");
+                tracing::debug!("local sentence model timed out, skipping reranking");
                 self.rescore.stop();
             }
             return;
@@ -241,7 +241,7 @@ impl Host {
         self.engine.annotate(&mut query.candidates);
         let preedit = Preedit::from_marked(&query.marked_segments(), query.segments_cursor());
         let cloud = self.session.layout.cloud().to_vec();
-        let candidates = std::mem::take(&mut query.candidates.items);
+        let candidates = self.engine.take_display_candidates(&mut query);
         self.reset_session(preedit, candidates);
         self.session.spelling = Some(query);
         // 高亮回到首选，切法不变，应用里的 marked text 不用动；只换窗口拼音行（带调拼音）

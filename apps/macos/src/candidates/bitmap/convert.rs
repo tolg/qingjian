@@ -31,6 +31,7 @@ fn preedit(preedit: &Preedit) -> qingjian_render::Preedit {
                 text: segment.text.clone(),
                 style: match segment.style {
                     PreeditStyle::Typed => qingjian_render::PreeditStyle::Typed,
+                    PreeditStyle::AuxCode => qingjian_render::PreeditStyle::AuxCode,
                     PreeditStyle::Rest => qingjian_render::PreeditStyle::Rest,
                     PreeditStyle::Struck => qingjian_render::PreeditStyle::Struck,
                 },

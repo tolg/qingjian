@@ -252,7 +252,11 @@ impl Host {
         let before = query.spelled;
         query.follow(candidate);
         let toned = candidate.and_then(|c| self.engine.toned_syllables(c));
-        let (segments, cursor) = query.window_segments(toned.as_deref());
+        let (segments, cursor) = qingjian_platform::per_char::window(
+            query,
+            toned.as_deref(),
+            self.preedit_mode.in_window(),
+        );
         *preedit = Preedit::from_marked(&segments, cursor);
         (query.spelled != before).then(|| (query.marked_text(), query.marked_cursor()))
     }
@@ -302,6 +306,15 @@ impl Host {
                     self.engine.shows_candidate_code(),
                     self.show_english_pronunciation,
                 );
+                if let Some(label) = self
+                    .session
+                    .spelling
+                    .as_ref()
+                    .and_then(|q| q.per_char.as_ref())
+                    .and_then(|f| qingjian_platform::per_char::action(f, candidate))
+                {
+                    row.code = Some(format!("[{label}]"));
+                }
                 row.index = index;
                 row.cloud = candidate.kind == CandidateKind::Cloud;
                 if self.candidate_diff_highlight
@@ -316,9 +329,7 @@ impl Host {
         self.engine
             .note_displayed(cells.iter().copied().filter_map(Cell::candidate));
         // 配置成只在行内显示时，窗口顶部不画拼音行
-        let preedit = self
-            .preedit_mode
-            .in_window()
+        let preedit = (self.preedit_mode.in_window() || self.engine.in_per_char())
             .then(|| self.session.preedit.clone())
             .flatten();
         if rows.is_empty() && self.session.preedit.is_none() {

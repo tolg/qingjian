@@ -11,6 +11,8 @@ pub enum PreeditStyle {
 
     /// 被纠错改掉的字母：淡且带删除线。
     Struck,
+
+    AuxCode,
 }
 
 impl From<MarkedKind> for PreeditStyle {
@@ -19,8 +21,7 @@ impl From<MarkedKind> for PreeditStyle {
             MarkedKind::Typed => Self::Typed,
             MarkedKind::Rest => Self::Rest,
             MarkedKind::Corrected => Self::Struck,
-            // macOS 壳还没接辅码，先借用剩余拼音的淡色
-            MarkedKind::AuxCode => Self::Rest,
+            MarkedKind::AuxCode => Self::AuxCode,
         }
     }
 }

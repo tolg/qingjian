@@ -526,7 +526,7 @@ impl CandidateView {
         for segment in &preedit.segments {
             let (color, strike) = match segment.style {
                 PreeditStyle::Typed => (&theme.gloss_color, false),
-                PreeditStyle::Rest => (&theme.pos_color, false),
+                PreeditStyle::Rest | PreeditStyle::AuxCode => (&theme.pos_color, false),
                 PreeditStyle::Struck => (&theme.pos_color, true),
             };
             let string = self.attributed(&segment.text, &theme.annotation_font, color, strike);

@@ -4,7 +4,7 @@
 //! **这里不允许出现排序、词库或翻译逻辑。** 会话状态（候选、高亮、页码）在 [`crate::host::Session`]。
 
 use objc2::rc::{Allocated, Retained};
-use objc2::runtime::{AnyObject, Sel};
+use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, define_class, msg_send, sel};
 use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSMenu};
 use objc2_foundation::{NSObjectProtocol, NSString, NSUInteger};
@@ -542,6 +542,18 @@ impl QingjianInputController {
         };
         if let Some(selector) = selector {
             return self.handle_command(selector, event.isARepeat(), client);
+        }
+        if composing
+            && pressed == Modifiers::CONTROL
+            && let Some(ch) = typed.as_deref().and_then(|t| t.chars().next())
+            && host::with(|h| {
+                h.engine.aux_mode() == qingjian_core::AuxCodeMode::TriggerPerChar
+                    && ch == h.engine.aux_code_key()
+            })
+            .unwrap_or(false)
+            && self.handle_aux_key(ch, client)
+        {
+            return true;
         }
         // 按音节首字母跳光标（`[shortcut] syllable_jump`，缺省开）：只在组句中且未命中上方显式快捷键时生效；
         // 没匹配到对应音节时交还应用。

@@ -1,6 +1,7 @@
 //! 命令键（回车、退格、方向键、Tab、Esc 等）的处理。
 
-use super::*;
+use super::{QingjianInputController, TextClient, host, vertical_arrow_step};
+use objc2::{runtime::Sel, sel};
 use qingjian_core::Backspace;
 use qingjian_core::candidate::arrows::Arrow;
 
@@ -90,7 +91,7 @@ impl QingjianInputController {
             }
         } else if selector == sel!(cancelOperation:) || selector == sel!(complete:) {
             // TextEdit 等应用把 Esc 绑成 complete:（自动补全），也当作取消。矩阵展开着时第一下 Esc 只收回单行
-            if host::with(|h| h.session.collapse()).unwrap_or(false) {
+            if host::with(|h| !h.engine.in_per_char() && h.session.collapse()).unwrap_or(false) {
                 self.render(client);
                 return true;
             }
@@ -126,12 +127,16 @@ impl QingjianInputController {
             }
         } else if selector == sel!(moveLeft:) {
             // 横排、高亮移动键选 ← / →：分两区走；横排矩阵开着：左右键在候选之间移动高亮；否则照旧移动拼音光标
-            if !self.two_area_arrow(Arrow::Left, client) && !self.move_cells(-1, client) {
+            if host::with(|h| h.engine.in_per_char()).unwrap_or(false)
+                || (!self.two_area_arrow(Arrow::Left, client) && !self.move_cells(-1, client))
+            {
                 host::with(|h| h.engine.move_cursor_left());
                 self.refresh(client);
             }
         } else if selector == sel!(moveRight:) {
-            if !self.two_area_arrow(Arrow::Right, client) && !self.move_cells(1, client) {
+            if host::with(|h| h.engine.in_per_char()).unwrap_or(false)
+                || (!self.two_area_arrow(Arrow::Right, client) && !self.move_cells(1, client))
+            {
                 host::with(|h| h.engine.move_cursor_right());
                 self.refresh(client);
             }

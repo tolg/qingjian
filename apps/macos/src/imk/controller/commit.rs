@@ -1,9 +1,12 @@
 //! 上屏：高亮候选、指定候选、拼音原样。
 
-use super::*;
+use super::{QingjianInputController, TextClient, host};
 
 impl QingjianInputController {
     pub(super) fn commit_highlighted(&self, client: TextClient<'_>) -> bool {
+        if host::with(|h| h.engine.per_char_blocks_commit(None)).unwrap_or(false) {
+            return true;
+        }
         // 形码空码：编码查不到词，清掉编码，不把字母原样打进正文
         if host::with(|h| h.engine.composing_code() && h.session.layout.is_empty()).unwrap_or(false)
         {
@@ -22,12 +25,17 @@ impl QingjianInputController {
         }
         let candidate = host::with(|h| h.session.candidate(index)).flatten();
         let Some(candidate) = candidate else {
-            if host::with(|h| index < h.session.layout.len()).unwrap_or(false) {
+            if host::with(|h| h.engine.in_per_char() || index < h.session.layout.len())
+                .unwrap_or(false)
+            {
                 return true;
             }
             return self.commit_raw(client);
         };
-        let Some(text) = host::with(|h| h.engine.commit(&candidate)) else {
+        let Some(text) = host::with(|h| {
+            h.engine
+                .commit_presented(h.session.spelling.as_ref(), &candidate)
+        }) else {
             return false;
         };
         // 没选完一段拼音时词留在组句里（空串），随拼音一起显示

@@ -6,6 +6,23 @@ use qingjian_core::Engine;
 use super::{QUESTION_PREFIX, QingjianInputController, TextClient, digit_offset, host};
 
 impl QingjianInputController {
+    pub(super) fn handle_aux_key(&self, key: char, client: TextClient<'_>) -> bool {
+        let handled = host::with(|h| {
+            let selected = if h.session.navigated {
+                h.session.layout.candidate(h.session.highlighted)
+            } else {
+                None
+            };
+            h.engine
+                .handle_aux_key(key, h.session.spelling.as_ref(), selected)
+        })
+        .unwrap_or(false);
+        if handled {
+            self.refresh(client);
+        }
+        handled
+    }
+
     pub(super) fn handle_text(
         &self,
         text: &str,
@@ -132,17 +149,10 @@ impl QingjianInputController {
             }
             return self.pass_through(c, client);
         }
-        // 辅码态：字母进码段（逐键即筛），不进拼音缓冲区
-        if c.is_ascii_lowercase() && host::with(|h| h.engine.push_aux_code(c)).unwrap_or(false) {
-            self.refresh(client);
+        if self.handle_aux_key(c, client) {
             return true;
         }
-        // 辅码触发键：拼音打完整了、这个键也没被双拼方案当韵母吃掉 → 进辅码态（触发键不进缓冲区）
-        if host::with(|h| h.engine.aux_trigger(c)).unwrap_or(false) {
-            host::with(|h| h.engine.enter_aux());
-            self.refresh(client);
-            return true;
-        }
+        let per_char = host::with(|h| h.engine.in_per_char()).unwrap_or(false);
         let aux = host::with(|h| h.engine.in_aux()).unwrap_or(false);
         if aux {
             let (key, filtering, empty) = host::with(|h| {
@@ -154,7 +164,7 @@ impl QingjianInputController {
             })
             .unwrap_or((';', false, false));
             // 已在辅码态再敲触发键是幂等的；码段筛空时空格、标点、数字都吞掉，停在辅码态等退格
-            if c == key || (filtering && empty) {
+            if c == key || (filtering && empty && !per_char) {
                 return true;
             }
         }
@@ -167,8 +177,10 @@ impl QingjianInputController {
         // 问字模式下敲的还可能是码点（`u4e00`、`u+1f600`）：数字与 `+` 进缓冲区而不是选词
         let unicode = question && host::with(|h| h.engine.unicode_entry()).unwrap_or(false);
         // 微软 / 搜狗双拼的 `;` 是 ing 键：末尾有落单声母时进缓冲区，其他时候还是标点
-        let semicolon =
-            composing && c == ';' && host::with(|h| h.engine.takes_semicolon()).unwrap_or(false);
+        let semicolon = composing
+            && !per_char
+            && c == ';'
+            && host::with(|h| h.engine.takes_semicolon()).unwrap_or(false);
         // 双拼直接辅码的聚拢键（缺省 `/`）：4 码后进缓冲区锁定前 4 码为「2 码双拼 + 2 码辅码」单字
         let aux_gather = composing && host::with(|h| h.engine.takes_aux_gather(c)).unwrap_or(false);
         // 组句中敲不会转全角的符号（`/` `@`，`-` 由上面的 hyphen 接）：进缓冲区，整段成为英文直输段（`a@b`），
@@ -189,7 +201,7 @@ impl QingjianInputController {
             && !(punct_commits && qingjian_core::punctuation::converts(c));
         // 大千注音模式：小键盘数字与运算符直接出数字/半角符号；主键盘数字与 `- ; , . /` 进注音缓冲区
         // （方向键选候选中时数字仍选词，与 Windows / Linux 对齐）。
-        let zhuyin = host::with(|h| h.engine.is_zhuyin_mode()).unwrap_or(false);
+        let zhuyin = !per_char && host::with(|h| h.engine.is_zhuyin_mode()).unwrap_or(false);
         let navigated = host::with(|h| h.session.navigated).unwrap_or(false);
         if zhuyin && keypad {
             if composing {
@@ -205,7 +217,7 @@ impl QingjianInputController {
         // 避开问字、辅码、算式、直输段、双拼 `;` 韵母、辅码聚拢、翻页键与注音，不足 2 / 3 个候选时落回原语义。
         if composing
             && !question
-            && !aux
+            && (!aux || per_char)
             && !expression
             && !raw
             && !semicolon
@@ -308,7 +320,7 @@ impl QingjianInputController {
                     }
                     // 这一页没有这一格（`gpt6` 只有三个候选）：数字当内容进缓冲区，成为英文直输段；
                     // 问字模式里数字不是问题的一部分，不算
-                    if !question {
+                    if !question && !per_char {
                         host::with(|h| h.engine.push(c));
                         self.refresh(client);
                     }
@@ -317,10 +329,20 @@ impl QingjianInputController {
                 // 翻页键：翻得动就翻页；`-` / `=` 翻不动时当普通字符落进英文直输段
                 //（没有上一页时 `-` 就是 `-`，见 docs/user/personalize/keys-settings.md 的「翻页键」）
                 c if page_step.is_some() => {
-                    if !self.page_key(c, page_step, !question, client) {
+                    if !self.page_key(c, page_step, !question, client) && !per_char {
                         host::with(|h| h.engine.push(c));
                         self.refresh(client);
                     }
+                    return true;
+                }
+                _ if per_char
+                    && host::with(|h| {
+                        h.engine.per_char_blocks_commit(
+                            h.session.layout.candidate(h.session.highlighted),
+                        )
+                    })
+                    .unwrap_or(true) =>
+                {
                     return true;
                 }
                 // 其他字符：把当前高亮候选上屏，再按非组句状态处理这个字符
