@@ -34,7 +34,8 @@ With Xiaohe shuangpin and the stroke table, type `uiuiuiuiui;nh;pz;pn;pzp;szhp` 
 - Press `;` to start at the first character. If the first candidate already has the right character, press `;` again to keep it and move on. For example, `uiuiui;;;pn` keeps the first two characters and filters the third.
 - After you enter a code, pressing `;` keeps its prefix. The rest of the sentence can still influence which character appears. To fix a particular character, select a candidate marked 改第几字 (Change character), or highlight a different sentence and press `;`. An extra trigger at the end leaves you on the last character.
 - Changing one character keeps the sentence open. Select a sentence at any time to insert it in one go. For a single syllable, selecting a character inserts it immediately.
-- Use `←`, `→`, `Home` and `End` to move between positions you have opened. `Backspace` deletes a code letter or goes back one position if the segment is empty. Later codes stay in place. If nothing matches, edit the code or press `Esc` once to return to the original pinyin.
+- Use `←`, `→`, `Home` and `End` to move between positions you have opened. `Backspace` deletes a code letter or goes back one position if the segment is empty. Later codes stay in place.
+- If no sentence matches, `!` marks the position to check. The last matching sentence stays visible for reference, but you can’t commit it. Positions without a reference character show pinyin. Use `Backspace` to correct the code or press `Esc` once to return to the original pinyin.
 - Every code must match in this mode. Switching back restores your previous preference for reordering candidates. Your own codes remain visible even if you hide codes on candidates.
 - With learning enabled, correcting a character or entering a code and accepting the sentence uses the same learning rules as manual composition, up to 20 characters. Skipping through empty segments or cancelling adds no extra phrase.
 

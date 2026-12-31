@@ -173,6 +173,11 @@ impl Engine {
                 .map(|l| l.as_ref().map(|(ch, _)| *ch))
                 .collect(),
             key_ends: s.key_ends.clone(),
+            fallback: if error.is_some() {
+                self.per_char_fallback(s)
+            } else {
+                Vec::new()
+            },
             error,
             at_end: s.at_end,
             revision: s.revision.clone(),

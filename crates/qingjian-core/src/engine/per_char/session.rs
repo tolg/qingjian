@@ -31,13 +31,20 @@ pub(in crate::engine) struct Session {
 
     pub revision: Arc<()>,
 
+    /// 上次整句首选的原字。只保留文字，旧帧的候选、选择身份和路径随编辑失效。
+    pub(super) preview: Option<String>,
+
     pub last: RefCell<Option<PerCharFrame>>,
 }
 
 impl Session {
     pub fn changed(&mut self) {
         self.revision = Arc::new(());
-        self.last.get_mut().take();
+        if let Some(frame) = self.last.get_mut().take()
+            && let Some(lead) = frame.choices.first().filter(|c| !c.replace)
+        {
+            self.preview = Some(lead.original.clone());
+        }
         self.at_end = false;
     }
 

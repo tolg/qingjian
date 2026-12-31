@@ -381,3 +381,71 @@ fn contact_commit_is_neither_learned_nor_logged() {
     assert!(log.lock().unwrap().is_empty());
     assert_eq!(e.learner().weight("张伟"), 0);
 }
+
+#[test]
+fn a_miss_keeps_the_last_matching_sentence_visible_but_never_selectable() {
+    let mut e = engine();
+    e.set_shuangpin_raw_preedit(true);
+    feed(&mut e, "uiuiuiui;nh;");
+    let valid = e.query().unwrap();
+    let lead = &valid.candidates.items[0];
+    assert!(lead.text.starts_with('施'));
+    let before = valid.marked_text();
+    assert!(before.starts_with("uiuiuiui  2/4 施[nh] "));
+    for code in ["z", "zz"] {
+        feed(&mut e, "z");
+        let q = e.query().unwrap();
+        let expected = before.replace("[]", &format!("![{code}]"));
+        assert_eq!(q.marked_text(), expected);
+        assert_eq!(expected.chars().nth(q.marked_cursor()), Some(']'));
+        let (parts, _) = q.window_segments(None);
+        let window: String = parts.iter().map(|p| p.text.as_str()).collect();
+        assert!(window.ends_with(expected.strip_prefix("uiuiuiui").unwrap()));
+        assert_eq!(q.per_char.as_ref().unwrap().error, Some(1));
+        assert!(q.candidates.items.is_empty());
+        assert!(e.per_char_blocks_commit(None));
+        assert!(e.commit_presented(Some(&valid), lead).is_empty());
+        assert!(e.commit(lead).is_empty());
+    }
+    e.move_cursor_home();
+    let q = e.query().unwrap();
+    assert!(q.marked_text().contains("施[nh]"));
+    assert_eq!(q.per_char.as_ref().unwrap().error, Some(1));
+    assert!(!q.per_char.unwrap().has_sentence());
+    e.move_cursor_end();
+    e.backspace(false);
+    e.backspace(false);
+    let recovered = e.query().unwrap();
+    assert_eq!(recovered.marked_text(), before);
+    assert_eq!(e.commit_presented(Some(&recovered), lead), lead.text);
+}
+
+#[test]
+fn a_miss_in_replay_keeps_the_filtered_sentence_in_the_output_script() {
+    let mut e = engine();
+    e.set_traditional(crate::TraditionalVariant::Taiwan);
+    feed(&mut e, "uiui;q;z");
+    let q = e.query().unwrap();
+    assert!(q.marked_text().contains("2/2 獅[q] "));
+    assert!(!q.per_char.unwrap().has_sentence());
+}
+
+#[test]
+fn a_miss_without_any_aligned_sentence_uses_syllables_and_cannot_skip() {
+    let mut e = engine();
+    feed(&mut e, "uiui;z");
+    let q = e.query().unwrap();
+    assert!(!q.marked_text().contains('□'));
+    e.set_blocked_words(
+        DICT.lines()
+            .map(|line| crate::BlockedWord::containing(line.split('\t').next().unwrap()).unwrap())
+            .collect(),
+    );
+    let blocked = e.query().unwrap();
+    assert!(blocked.marked_text().ends_with("1/2 shi![z] shi"));
+    assert!(blocked.candidates.items.is_empty());
+    e.backspace(false);
+    let q = e.query().unwrap();
+    assert!(e.handle_aux_key(';', Some(&q), None));
+    assert_eq!(e.query().unwrap().per_char.unwrap().active, 0);
+}

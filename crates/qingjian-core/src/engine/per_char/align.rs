@@ -107,6 +107,7 @@ impl Engine {
             key_ends,
             tones,
             correction: q.correction.clone(),
+            preview: initial.first().map(|c| c.text.clone()),
             initial,
             codes: vec![String::new()],
             locks: vec![None; n],

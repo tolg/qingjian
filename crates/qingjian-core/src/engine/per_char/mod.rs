@@ -53,14 +53,7 @@ impl Engine {
             self.enter_aux();
             return true;
         }
-        if displayed.is_none()
-            && selected.is_none()
-            && let Some(s) = &mut self.per_char
-            && !s.codes[s.active].is_empty()
-        {
-            s.advance();
-            return true;
-        }
+        // 回放没有窗口时也要在分段前取一次整句，下一位输错时才能保留上一位的筛选结果。
         let queried;
         let q = if let Some(q) = displayed {
             q
@@ -152,6 +145,7 @@ impl Engine {
         if let Some(s) = &mut self.per_char {
             s.initial.clear();
             s.changed();
+            s.preview = None;
         }
     }
 

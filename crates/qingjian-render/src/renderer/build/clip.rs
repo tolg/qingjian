@@ -34,7 +34,16 @@ pub(super) fn shown(frame: &Frame) -> Cow<'_, Frame> {
     Cow::Owned(frame)
 }
 
-/// 逐字行的序号是活动格之前最后一段淡色文字。长句保留序号、当前格和左右各一格，
+fn width(c: char) -> f32 {
+    if c.is_ascii() { NARROW_EMS } else { 1.0 }
+}
+
+// 估宽是浮点累加，留一点余量免得刚好放得下的也被截。
+fn fits(chars: impl Iterator<Item = char>, limit: f32) -> bool {
+    chars.map(width).sum::<f32>() <= limit + 0.01
+}
+
+/// 逐字行的序号是活动格之前最后一段淡色文字。先缩短拼音，仍放不下时保留序号、当前格和左右各一格，
 /// 行内原文继续用未裁剪的帧。旧的引导键和直接辅码没有这个序号段。
 fn compact_aux(line: &Preedit) -> Option<Preedit> {
     let parts = &line.segments;
@@ -44,18 +53,25 @@ fn compact_aux(line: &Preedit) -> Option<Preedit> {
     let counter = parts[..active]
         .iter()
         .rposition(|s| s.style == PreeditStyle::Rest)?;
-    clipped(&line.text(), MAX_TEXT_EMS)?;
-    let mut segments = Vec::new();
+    if fits(parts.iter().flat_map(|s| s.text.chars()), MAX_TEXT_EMS) {
+        return None;
+    }
+    let mut segments = parts[..counter].to_vec();
+    for part in &mut segments {
+        if let Some(text) = clipped(&part.text, 7.0) {
+            part.text = text;
+        }
+    }
+    let shortened = segments.iter().chain(&parts[counter..]);
+    let narrow = !fits(shortened.flat_map(|s| s.text.chars()), MAX_TEXT_EMS);
     let mut cursor = 0;
-    for (i, part) in parts.iter().enumerate() {
-        if i > counter && i.abs_diff(active) > 1 && part.style != PreeditStyle::Rest {
+    for (i, part) in parts.iter().enumerate().skip(counter) {
+        if narrow && i.abs_diff(active) > 1 && part.style != PreeditStyle::Rest {
             continue;
         }
         let mut text = part.text.clone();
-        if i < counter {
-            text = clipped(&text, 7.0).unwrap_or(text);
-        } else if i == active {
-            if text.chars().count() > 13 {
+        if i == active {
+            if narrow && text.chars().count() > 13 {
                 let tail = text
                     .chars()
                     .skip(text.chars().count() - 9)
@@ -67,7 +83,7 @@ fn compact_aux(line: &Preedit) -> Option<Preedit> {
                 .map(|s: &PreeditSegment| s.text.chars().count())
                 .sum::<usize>()
                 + text.chars().count().saturating_sub(1);
-        } else if i > counter && part.style != PreeditStyle::Rest {
+        } else if narrow && part.style != PreeditStyle::Rest {
             text = clipped(&text, 7.5).unwrap_or(text);
         }
         segments.push(PreeditSegment {
@@ -93,10 +109,7 @@ fn single_line(text: &str, limit: f32) -> Option<String> {
 
 /// 超过 `limit` 个字宽的截尾加「…」（「…」本身占一个字宽）；放得下返回 `None`。
 pub(super) fn clipped(text: &str, limit: f32) -> Option<String> {
-    let width = |c: char| if c.is_ascii() { NARROW_EMS } else { 1.0 };
-    // 估宽是浮点累加，留一点余量免得刚好放得下的也被截
-    let limit = limit + 0.01;
-    if text.chars().map(width).sum::<f32>() <= limit {
+    if fits(text.chars(), limit) {
         return None;
     }
     let mut used = 1.0;
@@ -104,7 +117,7 @@ pub(super) fn clipped(text: &str, limit: f32) -> Option<String> {
         .chars()
         .take_while(|&c| {
             used += width(c);
-            used <= limit
+            used <= limit + 0.01
         })
         .collect();
     Some(format!("{kept}…"))
@@ -114,6 +127,31 @@ pub(super) fn clipped(text: &str, limit: f32) -> Option<String> {
 mod tests {
     use super::{MAX_TEXT_EMS, clipped, shown, single_line};
     use crate::{Preedit, PreeditSegment, PreeditStyle};
+
+    #[test]
+    fn a_miss_keeps_all_characters_when_shortening_pinyin_is_enough() {
+        let mut line = Preedit::plain("shi'shi'shi'shi", 0);
+        for (text, style) in [
+            ("  2/4 ", PreeditStyle::Rest),
+            ("适[c]", PreeditStyle::Typed),
+            (" 时![u]", PreeditStyle::AuxCode),
+            (" 实", PreeditStyle::Typed),
+            (" 施", PreeditStyle::Typed),
+            ("  第2字无整句匹配", PreeditStyle::Rest),
+        ] {
+            line.segments.push(PreeditSegment {
+                text: text.into(),
+                style,
+            });
+        }
+        let compact = super::compact_aux(&line).unwrap();
+        assert!(
+            compact
+                .text()
+                .ends_with("2/4 适[c] 时![u] 实 施  第2字无整句匹配")
+        );
+        assert!(compact.before_cursor().ends_with("时![u"));
+    }
 
     #[test]
     fn long_per_char_line_keeps_position_and_caret() {
