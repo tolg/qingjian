@@ -32,7 +32,7 @@ impl Router {
         self.attach_loaded_model();
         let built = self.engine.query().ok().map(|mut query| {
             let (preedit, cursor, typed_keys) = marked_parts(&query);
-            let items = std::mem::take(&mut query.candidates.items);
+            let items = self.engine.take_display_candidates(&mut query);
             (items, preedit, cursor, typed_keys, Box::new(query))
         });
         self.composed = Some(match built {
@@ -95,7 +95,29 @@ impl Router {
             return Some(String::new());
         }
         let candidate = self.layout_candidate(index)?;
-        Some(self.engine.commit(&candidate))
+        let query = match &self.composed {
+            Some(Composed::Candidates { spelling, .. }) => Some(spelling.as_ref()),
+            _ => None,
+        };
+        Some(self.engine.commit_presented(query, &candidate))
+    }
+
+    pub(super) fn handle_aux_key(&mut self, key: char) -> bool {
+        if key != self.engine.aux_code_key() {
+            return self.engine.push_aux_code(key);
+        }
+        let Some(Composed::Candidates {
+            spelling, layout, ..
+        }) = &self.composed
+        else {
+            return self.engine.handle_aux_key(key, None, None);
+        };
+        let selected = if self.navigated {
+            layout.candidate(self.highlight)
+        } else {
+            None
+        };
+        self.engine.handle_aux_key(key, Some(spelling), selected)
     }
 }
 

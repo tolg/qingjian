@@ -11,6 +11,7 @@ mod menu;
 mod modes;
 mod numpad;
 mod panel_translate;
+mod per_char;
 mod prediction;
 mod rescoring;
 mod shortcuts;

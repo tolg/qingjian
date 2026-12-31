@@ -226,7 +226,7 @@ impl Router {
         };
         let cloud = layout.cloud().to_vec();
         let mut rebuilt = CandidateLayout::new(
-            std::mem::take(&mut query.candidates.items),
+            self.engine.take_display_candidates(&mut query),
             self.config.page_size,
             self.config.cloud_slots,
         );

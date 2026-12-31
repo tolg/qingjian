@@ -190,7 +190,13 @@ impl Router {
                     }
                     None => (preedit.clone(), *cursor),
                 };
-                let window_preedit = window_parts(&self.engine, query, candidate, &preedit);
+                let window_preedit = window_parts(
+                    &self.engine,
+                    query,
+                    candidate,
+                    &preedit,
+                    self.config.preedit.in_window(),
+                );
                 let page = highlight / page_size;
                 // 横排展开成矩阵时画视口里的几行（空位是占位候选），序号只标在高亮所在那一行；
                 // 单行时只画当前页。高亮下标跟着换成视口内的。
@@ -235,9 +241,22 @@ impl Router {
                 };
                 let mut candidates = CandidateList { items };
                 self.engine.annotate(&mut candidates);
+                if let Some(state) = &query.per_char {
+                    for item in &mut candidates.items {
+                        if let Some(action) = qingjian_platform::per_char::action(state, item) {
+                            item.aux_code = Some(action);
+                        }
+                    }
+                }
                 Frame {
                     preedit,
-                    preedit_mode: self.config.preedit,
+                    preedit_mode: if query.per_char.is_some()
+                        && self.config.preedit == PreeditMode::Inline
+                    {
+                        PreeditMode::Both
+                    } else {
+                        self.config.preedit
+                    },
                     cursor,
                     window_preedit,
                     candidates,
@@ -257,7 +276,7 @@ impl Router {
                         Vec::new()
                     },
                     appearance: self.config.appearance,
-                    aux_code_show: self.engine.shows_candidate_code(),
+                    aux_code_show: query.per_char.is_some() || self.engine.shows_candidate_code(),
                     translation_pos: self.config.translation_pos,
                     english_reading_ipa: self.config.show_english_pronunciation,
                     sentence: self.sentence.clone(),
@@ -296,8 +315,12 @@ fn window_parts(
     query: &Query,
     candidate: Option<&Candidate>,
     preedit: &[PreeditSegment],
+    show_pinyin: bool,
 ) -> Option<Box<(Vec<PreeditSegment>, usize)>> {
-    let (segments, cursor) = if query.shuangpin_raw_window {
+    let (segments, cursor) = if query.per_char.is_some() {
+        let tones = candidate.and_then(|c| engine.toned_syllables(c));
+        qingjian_platform::per_char::window(query, tones.as_deref(), show_pinyin)
+    } else if query.shuangpin_raw_window {
         query.window_segments(None)
     } else {
         let toned = engine.toned_syllables(candidate?)?;

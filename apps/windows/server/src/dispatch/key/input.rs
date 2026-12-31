@@ -117,17 +117,13 @@ impl Router {
         }
         // 组句中按住 Ctrl 敲辅码触发键，与直接敲它同义：有些键盘布局里 `;` 只有带着 Ctrl 才送得到，
         // 也有人本来就习惯按住。判定用 `KeyModifiers` 与别的快捷键一致，引擎那边仍只有
-        // 「一个字符进辅码态」这一个入口（`enter_aux`），不再为 Ctrl 另开一条路。
+        // 「一个字符进辅码态」这一个入口（`handle_aux_key`），不再为 Ctrl 另开一条路。
         if self.composing()
             && let Some(c) = event.character
             && c == self.config.aux_code_key
             && ctrl_without_alt_win(event.modifiers)
-            && (self.engine.in_aux() || self.engine.aux_trigger(c))
+            && self.handle_aux_key(c)
         {
-            // 已经在辅码态时与直接敲触发键一样幂等：什么都不做，也不交给应用
-            if !self.engine.in_aux() {
-                self.engine.enter_aux();
-            }
             return Effect::Changed(None);
         }
         // 组句中纯 Ctrl + ← / → / Backspace：按音节移光标或删前一个音节（对齐 macOS 的 ⌥← / ⌥→ / ⌥⌫）。
@@ -322,7 +318,7 @@ impl Router {
         match event.virtual_key {
             codes::ESCAPE => {
                 // 横排矩阵展开着时第一下 Esc 只收回单行（高亮留在原处）
-                if self.collapse_grid() {
+                if !self.engine.in_per_char() && self.collapse_grid() {
                     return Effect::Navigated;
                 }
                 // 辅码态里 Esc 只清码段、拼音留着（与 Core 的 clear_aux 语义一致）
@@ -403,6 +399,14 @@ impl Router {
                 self.page(-1);
                 Effect::Navigated
             }
+            codes::LEFT | codes::RIGHT if self.engine.in_per_char() => {
+                if event.virtual_key == codes::LEFT {
+                    self.engine.move_cursor_left();
+                } else {
+                    self.engine.move_cursor_right();
+                }
+                Effect::Changed(None)
+            }
             codes::LEFT if self.config.two_area_arrows() => self.two_area_key(Arrow::Left),
             codes::RIGHT if self.config.two_area_arrows() => self.two_area_key(Arrow::Right),
             codes::LEFT => self.horizontal_key(-1),
@@ -423,8 +427,17 @@ impl Router {
     /// 配 `[general] shift_letter = "compose"` 时大写也收进缓冲区（Core 按小写匹配、原样上屏时还原大小写）。
     /// 没在组句时的其他字符走全角标点；组句中会转全角的标点先上屏高亮候选再补标点，其余符号仍进英文直输段（见 apply_printable）。
     fn apply_chinese(&mut self, c: char, event: &KeyEvent) -> Effect {
+        if self.composing()
+            && (c == self.engine.aux_code_key() || c.is_ascii_lowercase())
+            && self.handle_aux_key(c)
+        {
+            return Effect::Changed(None);
+        }
         // 注音模式下小键盘数字与运算符直接出数字 / 半角符号，不被大千键位吞掉（#397）。
-        if self.engine.is_zhuyin_mode() && codes::is_keypad(event.virtual_key) {
+        if !self.engine.in_per_char()
+            && self.engine.is_zhuyin_mode()
+            && codes::is_keypad(event.virtual_key)
+        {
             if !self.composing() {
                 return self.apply_punctuation(c, event);
             }
@@ -434,17 +447,14 @@ impl Router {
         }
         // 注音模式下主键盘数字与 `- ; , . /` 就是键盘上的音节键，跟着进缓冲区；
         // 方向键切到候选选词态（`navigated`）后，数字键让给下游选候选。
-        let is_zhuyin_key = self.engine.is_zhuyin_mode()
+        let is_zhuyin_key = !self.engine.in_per_char()
+            && self.engine.is_zhuyin_mode()
             && ((c.is_ascii_digit() && (!self.composing() || !self.navigated))
                 || matches!(c, '-' | ';' | ',' | '.' | '/'));
         if c.is_ascii_lowercase()
             || is_zhuyin_key
             || (c.is_ascii_uppercase() && self.config.shift_letter_compose)
         {
-            // 辅码态：字母进码段（逐键加权），不进拼音缓冲区
-            if c.is_ascii_lowercase() && self.engine.push_aux_code(c) {
-                return Effect::Changed(None);
-            }
             // 大写（shift_letter_compose）落在辅码态：先清码段回拼音态（与 Esc 同语义）再收进缓冲区；
             // 码段不清会挂在已变化的缓冲区上继续筛
             if c.is_ascii_uppercase() && self.engine.in_aux() {
@@ -587,7 +597,7 @@ impl Router {
         let expression = self.engine.expression_mode();
         if self.engine.expression_input(c)
             || (self.engine.unicode_entry() && (c.is_ascii_digit() || c == '+'))
-            || (c == ';' && self.engine.takes_semicolon())
+            || (!self.engine.in_per_char() && c == ';' && self.engine.takes_semicolon())
             || self.engine.takes_aux_gather(c)
         {
             self.engine.push(c);
@@ -613,7 +623,8 @@ impl Router {
             }
         }
         // 只改普通中文组句；表达式、码点、问字与注音保留各自数字键语义。
-        if self.config.numpad_digit == NumpadDigit::Direct
+        if !self.engine.in_per_char()
+            && self.config.numpad_digit == NumpadDigit::Direct
             && (0x60..=0x69).contains(&event.virtual_key)
             && c.is_ascii_digit()
             && !expression
@@ -624,15 +635,6 @@ impl Router {
             self.engine.push(c);
             return Effect::Changed(None);
         }
-        // 辅码触发键：拼音打完整了、这个键也没被键盘方案吃掉 → 进辅码态（触发键不进缓冲区）
-        if self.engine.aux_trigger(c) {
-            self.engine.enter_aux();
-            return Effect::Changed(None);
-        }
-        // 已经在辅码态里再敲触发键是幂等的，既不上屏候选也不当标点
-        if self.engine.in_aux() && c == self.config.aux_code_key {
-            return Effect::Changed(None);
-        }
         // 一条候选都没有（拼音切得动、词库没词）时，辅码态里空格 / 标点 / 数字都不上屏原始拼音，
         // 吞掉停在辅码态等退格。码段本身只改次序、不筛候选，所以这不再是「码敲错一个字母」的后果。
         if self.engine.in_aux() && !self.engine.aux_code().is_empty() && self.candidate_count() == 0
@@ -640,13 +642,13 @@ impl Router {
             return Effect::Changed(None);
         }
         if let Some(digit) = codes::digit(event)
-            && (!self.engine.is_zhuyin_mode() || self.navigated)
+            && (self.engine.in_per_char() || !self.engine.is_zhuyin_mode() || self.navigated)
         {
             if let Some(index) = self.slot_index(digit) {
                 return Effect::Changed(self.commit_index(index));
             }
             // 问字模式里数字不是问题的一部分：没有这一格就不算
-            if self.engine.question_mode() {
+            if self.engine.in_per_char() || self.engine.question_mode() {
                 return Effect::Changed(None);
             }
         }
@@ -654,7 +656,7 @@ impl Router {
         // 避开算式、问字、辅码态、注音、翻页键，以及当前页不足 2 / 3 个候选的情况（落回原语义）。
         if !expression
             && !self.engine.question_mode()
-            && !self.engine.in_aux()
+            && (!self.engine.in_aux() || self.engine.in_per_char())
             && !self.engine.is_zhuyin_mode()
             && self.page_step(event).is_none()
             && let Some(slot) = self.config.quick_select.slot(c)
@@ -694,6 +696,13 @@ impl Router {
             self.engine.push('\'');
             return Effect::Changed(None);
         }
+        if self.engine.in_per_char()
+            && self
+                .engine
+                .per_char_blocks_commit(self.layout_candidate(self.highlight).as_ref())
+        {
+            return Effect::Navigated;
+        }
         if special
             || c == '\''
             || ((self.config.punct_commits || self.engine.composing_code())
@@ -719,6 +728,9 @@ impl Router {
 
     /// 上屏高亮候选；没有候选时缓冲原样上屏，形码空码（编码查不到词）时清掉编码、什么都不上屏。
     fn commit_highlighted(&mut self) -> String {
+        if self.engine.per_char_blocks_commit(None) {
+            return String::new();
+        }
         if self.engine.composing_code() && self.candidate_count() == 0 {
             self.engine.clear();
             return String::new();
