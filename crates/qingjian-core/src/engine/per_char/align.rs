@@ -113,6 +113,7 @@ impl Engine {
             locks: vec![None; n],
             manual: vec![false; n],
             active: 0,
+            pointed: false,
             at_end: false,
             revision: Arc::new(()),
             last: Default::default(),

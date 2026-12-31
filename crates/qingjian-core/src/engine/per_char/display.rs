@@ -57,7 +57,9 @@ impl PerCharFrame {
             if self.error == Some(i) {
                 label.push('!');
             }
-            if let Some(code) = self.codes.get(i) {
+            if let Some(code) = self.codes.get(i)
+                && (!self.pointed || i == self.active || !code.is_empty())
+            {
                 let skip = if self.locks[i].is_some() { "·" } else { "" };
                 label.push_str(&format!("[{skip}{code}]"));
             }

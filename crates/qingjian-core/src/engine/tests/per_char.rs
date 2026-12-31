@@ -449,3 +449,90 @@ fn a_miss_without_any_aligned_sentence_uses_syllables_and_cannot_skip() {
     assert!(e.handle_aux_key(';', Some(&q), None));
     assert_eq!(e.query().unwrap().per_char.unwrap().active, 0);
 }
+
+#[test]
+fn point_at_an_unopened_character_then_edit_earlier_without_reordering_neighbors() {
+    let mut e = engine();
+    e.set_shuangpin_raw_preedit(true);
+    feed(&mut e, "uiuiuiuiui;");
+    let q = e.query().unwrap();
+    assert!(q.marked_text().ends_with("施[] 氏 是 狮 史"));
+    assert_eq!(
+        q.per_char_targets(),
+        [(16, 0), (20, 1), (22, 2), (24, 3), (26, 4)]
+    );
+    assert!(!e.focus_per_char(q.per_char.as_ref().unwrap(), 5));
+    assert!(e.focus_per_char(q.per_char.as_ref().unwrap(), 2));
+    assert!(!e.focus_per_char(q.per_char.as_ref().unwrap(), 3));
+    let at_third = e.query().unwrap();
+    assert!(at_third.marked_text().ends_with("3/5 施 氏 是[] 狮 史"));
+    let food = at_third
+        .candidates
+        .items
+        .iter()
+        .find(|c| c.text == "食")
+        .unwrap();
+    assert_eq!(e.commit_presented(Some(&at_third), food), "");
+    let replaced = e.query().unwrap();
+    assert_eq!(replaced.candidates.items[0].text, "施氏食狮史");
+    assert!(e.focus_per_char(replaced.per_char.as_ref().unwrap(), 0));
+    feed(&mut e, "y");
+    let q = e.query().unwrap();
+    assert_eq!(q.candidates.items[0].text, "石氏食狮史");
+    assert_eq!(
+        e.commit_presented(Some(&q), &q.candidates.items[0]),
+        "石氏食狮史"
+    );
+}
+
+#[test]
+fn point_on_a_miss_never_locks_preview_and_uses_inline_offsets() {
+    let mut e = engine();
+    feed(&mut e, "uiuiuiuiui;z");
+    let q = e.query().unwrap();
+    for (offset, pos) in q.per_char_targets() {
+        assert_eq!(
+            q.marked_text().chars().nth(offset),
+            "施氏是狮史".chars().nth(pos)
+        );
+    }
+    assert!(e.focus_per_char(q.per_char.as_ref().unwrap(), 4));
+    let last = e.query().unwrap();
+    let f = last.per_char.as_ref().unwrap();
+    assert_eq!(f.active, 4);
+    assert_eq!(f.error, Some(0));
+    assert!(f.locks.iter().all(Option::is_none));
+    assert!(e.per_char_blocks_commit(None));
+    assert!(e.focus_per_char(last.per_char.as_ref().unwrap(), 0));
+    e.backspace(false);
+    assert!(e.query().unwrap().per_char.unwrap().has_sentence());
+    e.clear();
+    assert!(!e.focus_per_char(last.per_char.as_ref().unwrap(), 0));
+}
+
+#[test]
+fn clicking_the_last_of_forty_characters_keeps_the_other_thirty_nine() {
+    let mut e = engine();
+    feed(&mut e, &format!("{};", "ui".repeat(40)));
+    let initial = e.query().unwrap();
+    let before = &initial.candidates.items[0].text;
+    assert_eq!(initial.per_char_targets().len(), 40);
+    assert!(e.focus_per_char(initial.per_char.as_ref().unwrap(), 39));
+    let pointed = e.query().unwrap();
+    assert_eq!(pointed.candidates.items[0].text, *before);
+    assert_eq!(pointed.marked_text().matches('[').count(), 1);
+    assert!(pointed.marked_text().contains("40/40"));
+    feed(&mut e, "y");
+    let q = e.query().unwrap();
+    let expected = before.chars().take(39).collect::<String>() + "石";
+    assert_eq!(q.candidates.items[0].text, expected);
+    assert!(e.focus_per_char(q.per_char.as_ref().unwrap(), 9));
+    feed(&mut e, "q");
+    let second = e.query().unwrap();
+    let mut chars = expected.chars().collect::<Vec<_>>();
+    chars[9] = '狮';
+    assert_eq!(
+        second.candidates.items[0].text,
+        chars.iter().collect::<String>()
+    );
+}

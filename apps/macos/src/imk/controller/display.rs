@@ -90,6 +90,7 @@ impl QingjianInputController {
             self.request_prediction(client, &candidates, false);
         }
         self.render(client);
+        self.update_inline(inline && !translating);
     }
 
     /// 缓冲区里只有一个 `?` 而用户按了别的键：把它还原成问号上屏（中文遵循标点设置、英文半角）、清空缓冲区。

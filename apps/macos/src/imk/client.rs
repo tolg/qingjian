@@ -42,7 +42,7 @@ impl<'a> TextClient<'a> {
     /// 设置 marked text（未上屏文本），光标放在第 `cursor` 个字符处。空串等于清除。
     pub fn set_marked_text(&self, text: &str, cursor: usize) {
         let string = NSString::from_str(text);
-        let cursor = NSRange::new(cursor.min(text.chars().count()), 0);
+        let cursor = NSRange::new(text.chars().take(cursor).map(char::len_utf16).sum(), 0);
         unsafe {
             let style = NSNumber::new_i32(0);
             // 显式提供预编辑样式；宿主仍可能绘制自己的组句下划线。
@@ -147,9 +147,18 @@ impl<'a> TextClient<'a> {
     /// 光标（marked text 起点）所在行在屏幕坐标系里的矩形，用来定位候选窗口。
     /// 应用不支持时返回零矩形，窗口就会落在屏幕左下角，至少看得见。
     pub fn caret_rect(&self) -> NSRect {
+        self.inline_caret(0)
+    }
+
+    pub fn marked_range(&self) -> NSRange {
+        unsafe { msg_send![self.object, markedRange] }
+    }
+
+    /// IMK 的行高矩形用预编辑串内的 UTF-16 偏移，返回屏幕坐标。
+    pub fn inline_caret(&self, index: usize) -> NSRect {
         let mut rect = NSRect::ZERO;
         unsafe {
-            let _: Option<Retained<NSDictionary>> = msg_send![self.object, attributesForCharacterIndex: 0usize, lineHeightRectangle: &mut rect];
+            let _: Option<Retained<NSDictionary>> = msg_send![self.object, attributesForCharacterIndex: index, lineHeightRectangle: &mut rect];
         }
         rect
     }

@@ -4,10 +4,10 @@
 //! **这里不允许出现排序、词库或翻译逻辑。** 会话状态（候选、高亮、页码）在 [`crate::host::Session`]。
 
 use objc2::rc::{Allocated, Retained};
-use objc2::runtime::AnyObject;
+use objc2::runtime::{AnyObject, Bool};
 use objc2::{DefinedClass, define_class, msg_send, sel};
 use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSMenu};
-use objc2_foundation::{NSObjectProtocol, NSString, NSUInteger};
+use objc2_foundation::{NSObjectProtocol, NSPoint, NSString, NSUInteger};
 use objc2_input_method_kit::{IMKInputController, IMKServer};
 use qingjian_core::candidate::arrows::Focus;
 use qingjian_core::{Candidate, QUESTION_PREFIX};
@@ -26,6 +26,7 @@ mod digits;
 mod display;
 mod edit;
 mod enter_translation;
+mod inline;
 mod navigation;
 mod pairing;
 mod panel;
@@ -104,7 +105,29 @@ define_class!(
         /// Shift 的按下 / 抬起只能靠轮询采样（见 `host/mode/switch`）；补上 flagsChanged 才有精确边沿。
         #[unsafe(method(recognizedEvents:))]
         fn recognized_events(&self, _sender: Option<&AnyObject>) -> NSUInteger {
-            (NSEventMask::KeyDown.0 | NSEventMask::FlagsChanged.0) as NSUInteger
+            (NSEventMask::KeyDown | NSEventMask::FlagsChanged | NSEventMask::LeftMouseDown).0 as NSUInteger
+        }
+
+        /// 支持 IMKMouseHandling 的宿主直接提供文档字符位置。
+        #[unsafe(method(mouseDownOnCharacterIndex:coordinate:withModifier:continueTracking:client:))]
+        fn mouse_down_on_character(
+            &self, index: NSUInteger, point: NSPoint, flags: NSUInteger,
+            tracking: *mut Bool, sender: Option<&AnyObject>,
+        ) -> bool {
+            if !tracking.is_null() {
+                // SAFETY: IMK 提供的可写出参，仅处理按下这一次。
+                unsafe { *tracking = Bool::NO };
+            }
+            catch_panic("inline_mouse", || {
+                sender.is_some_and(|obj| self.point_inline(TextClient::new(obj), Some(index), point, NSEventModifierFlags(flags)))
+            }).unwrap_or(false)
+        }
+
+        #[unsafe(method(inlineHover:))]
+        fn inline_hover(&self, _timer: Option<&AnyObject>) {
+            if catch_panic("inline_hover", || self.track_inline()).is_none() {
+                inline::stop();
+            }
         }
 
         /// 应用要求立刻结束本次输入（切换焦点、切换输入法等）。
@@ -112,6 +135,7 @@ define_class!(
         fn commit_composition(&self, client: Option<&AnyObject>) {
             let client = client.map(TextClient::new);
             let done = catch_panic("commitComposition", || {
+                self.stop_inline();
                 if let Some(client) = client {
                     self.commit_vietnamese(client);
                     self.commit_raw(client);
@@ -132,6 +156,7 @@ define_class!(
             tracing::info!("activateServer");
             self.set_active();
             let done = catch_panic("activateServer", || {
+                inline::stop();
                 // 会话级把键盘布局覆盖为 ABC（QWERTY）：系统会沿用「上一次使用的拉丁键盘布局」，
                 // 从德语 QWERTZ 等布局切入时 z/y 互换（#577）。这是 IMKTextInput 协议方法，
                 // 只作用于本输入法收到的按键事件，不改用户的全局布局；objc2-input-method-kit
@@ -207,6 +232,7 @@ define_class!(
                 return;
             }
             let done = catch_panic("deactivateServer", || {
+                inline::stop();
                 if let Some(client) = client {
                     self.commit_vietnamese(client);
                     self.commit_raw(client);
@@ -289,6 +315,14 @@ impl QingjianInputController {
                 self.handle_shift_event(event, client);
             }
             return false;
+        }
+        if event.r#type() == NSEventType::LeftMouseDown {
+            return self.point_inline(
+                client,
+                None,
+                NSEvent::mouseLocation(),
+                event.modifierFlags(),
+            );
         }
         if event.r#type() != NSEventType::KeyDown || self.in_login_window() {
             return false;

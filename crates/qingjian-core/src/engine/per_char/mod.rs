@@ -5,6 +5,7 @@ mod choice;
 mod display;
 mod example;
 mod frame;
+mod point;
 pub use example::{ExampleError, per_char_example};
 mod search;
 mod session;

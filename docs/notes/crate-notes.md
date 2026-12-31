@@ -427,6 +427,8 @@ Core 的验证工具，`cargo run -p qingjian-cli -- kaifa`；全部参数见 `-
 
 ## apps/macos
 
+- `imk/controller/inline` 仅在行内显示逐字补形时处理点字。`Query::per_char_targets` 提供汉字位置，壳换算成 UTF-16。宿主直接处理鼠标时，按 IMK 行高矩形定位，悬停提示只覆盖一个字。点中后由 `Engine::focus_per_char` 核对显示帧并固定其余位置。换帧与失焦撤去提示。
+
 IMK 输入法，源码按 `app / host / imk / candidates / menubar / preferences` 分目录；打包、签名、公证的步骤见 skill `qingjian-macos-test`。
 
 候选窗每帧读取系统的「减少透明度」与「增强对比度」。启用任一项时，`candidates/backdrop.rs` 用系统背景色的 `NSBox` 替换材质视图并移除玻璃外观探针，增强对比度时使用系统文字色描边。

@@ -23,6 +23,8 @@ pub struct PerCharFrame {
 
     pub at_end: bool,
 
+    pub(super) pointed: bool,
+
     /// 仅在整句无匹配时使用的逐位显示文字，不能据此选词或跳过空位。
     pub(super) fallback: Vec<String>,
 

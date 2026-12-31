@@ -166,6 +166,7 @@ impl Engine {
             .collect::<Vec<_>>();
         q.per_char = Some(PerCharFrame {
             active: s.active,
+            pointed: s.pointed,
             codes: s.codes.clone(),
             locks: s
                 .locks

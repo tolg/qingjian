@@ -10,7 +10,10 @@ use qingjian_render::HitTarget;
 
 use crate::candidates::PanelMouse;
 
-use super::*;
+use super::{QingjianInputController, TextClient, catch_panic, host, recover_from_panic};
+use objc2::msg_send;
+use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
 
 thread_local! {
     /// 最近激活的会话；`deactivateServer:` 时清掉。
@@ -102,9 +105,9 @@ pub fn panel_mouse(hit: PanelMouse) {
 
 /// 在当前激活的会话上执行一次「用客户端做事」的操作。
 /// 没有激活的会话、或拿不到文本客户端时直接跳过。
-fn with_active(f: impl FnOnce(&QingjianInputController, TextClient<'_>)) {
+pub(super) fn with_active(f: impl FnOnce(&QingjianInputController, TextClient<'_>)) {
     let Some(controller) = ACTIVE.with(|active| active.borrow().clone()) else {
-        tracing::debug!("没有激活的会话，跳过");
+        tracing::debug!("no active input controller");
         return;
     };
     // SAFETY: 同 `click`：IMKInputController 的 `client` 返回当前会话的文本客户端，可能为 nil
@@ -165,6 +168,10 @@ pub fn menu_pick(offset: usize, id: u32) {
 }
 
 impl QingjianInputController {
+    pub(super) fn is_active(&self) -> bool {
+        ACTIVE.with(|a| a.borrow().as_deref().is_some_and(|c| std::ptr::eq(c, self)))
+    }
+
     pub(super) fn set_active(&self) {
         let controller = self.retain();
         ACTIVE.with(|active| *active.borrow_mut() = Some(controller.clone()));

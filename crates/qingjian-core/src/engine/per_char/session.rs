@@ -29,6 +29,9 @@ pub(in crate::engine) struct Session {
 
     pub at_end: bool,
 
+    /// 点字后，未填码的非活动位不逐个展开空括号。
+    pub pointed: bool,
+
     pub revision: Arc<()>,
 
     /// 上次整句首选的原字。只保留文字，旧帧的候选、选择身份和路径随编辑失效。
