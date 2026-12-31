@@ -6,6 +6,25 @@
 //! 又能真正保持「只在候选窗口显示」。
 
 use crate::host::Host;
+use qingjian_core::Query;
+
+/// Codex 切换逐字补形目标时，行内插入点可能向右多走一个 UTF-16 单元。
+/// 在插入点与右括号之间放零宽连接符，两个位置视觉重合，不引入换行机会。
+/// 仅改发给宿主的预编辑串，候选、上屏和候选窗仍用原始查询。
+pub(crate) fn inline_marked(q: &Query, app: Option<&str>) -> (String, usize) {
+    let mut text = q.marked_text();
+    let cursor = q.marked_cursor();
+    if needs_caret_guard(q, app)
+        && let Some((byte, ']')) = text.char_indices().nth(cursor)
+    {
+        text.insert(byte, '\u{2060}');
+    }
+    (text, cursor)
+}
+
+pub(crate) fn needs_caret_guard(q: &Query, app: Option<&str>) -> bool {
+    q.per_char.is_some() && app.is_some_and(|id| id.eq_ignore_ascii_case("com.openai.codex"))
+}
 
 impl Host {
     /// 「只在候选窗口显示」时，组句中要不要给当前应用写入零宽空格占位（`HIDDEN_MARKED_TEXT`）。

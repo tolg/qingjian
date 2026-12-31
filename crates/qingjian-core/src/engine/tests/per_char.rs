@@ -630,3 +630,27 @@ fn one_syllable_shows_the_single_code_only_while_editing() {
             .all(|c| c.aux_code.is_none())
     );
 }
+
+#[test]
+fn moving_by_trigger_or_mouse_keeps_the_caret_inside_the_active_brackets() {
+    for raw in [true, false] {
+        let mut e = engine();
+        e.set_shuangpin_raw_preedit(raw);
+        e.set_shuangpin_raw_window(!raw);
+        feed(&mut e, "uiuiuiuiui;;");
+        for index in [1, 4, 0] {
+            if index != 1 {
+                let q = e.query().unwrap();
+                assert!(e.focus_per_char(q.per_char.as_ref().unwrap(), index));
+            }
+            let q = e.query().unwrap();
+            assert_eq!(q.per_char.as_ref().unwrap().active, index);
+            assert_eq!(q.marked_text().chars().nth(q.marked_cursor()), Some(']'));
+            let (parts, cursor) = q.window_segments(None);
+            assert_eq!(
+                parts.iter().flat_map(|p| p.text.chars()).nth(cursor),
+                Some(']')
+            );
+        }
+    }
+}

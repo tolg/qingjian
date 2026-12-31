@@ -59,6 +59,7 @@ pub use init::init;
 use mode::{ModeOsd, ModeSwitch};
 use model::{PowerObserver, RescoreMonitor};
 pub use presenting::TranslationJob;
+pub(crate) use presenting::preedit;
 use presenting::{CandidateTranslation, KeyHintState, Notice};
 pub use session::Session;
 

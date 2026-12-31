@@ -4,7 +4,7 @@ mod candidate_translation;
 mod key_hint;
 mod notice;
 mod panel;
-mod preedit;
+pub(crate) mod preedit;
 mod translation_job;
 mod window_level;
 
@@ -258,7 +258,7 @@ impl Host {
             self.preedit_mode.in_window(),
         );
         *preedit = Preedit::from_marked(&segments, cursor);
-        (query.spelled != before).then(|| (query.marked_text(), query.marked_cursor()))
+        (query.spelled != before).then(|| preedit::inline_marked(query, self.engine.application()))
     }
 
     /// 按会话状态画候选窗口。候选为空且没有 preedit 时收窗。

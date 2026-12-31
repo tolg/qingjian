@@ -47,8 +47,7 @@ impl QingjianInputController {
                 .query()
                 .map(|mut query| {
                     h.engine.annotate(&mut query.candidates);
-                    marked = query.marked_text();
-                    cursor = query.marked_cursor();
+                    (marked, cursor) = host::preedit::inline_marked(&query, h.engine.application());
                     preedit =
                         Preedit::from_marked(&query.marked_segments(), query.segments_cursor());
                     let candidates = h.engine.take_display_candidates(&mut query);

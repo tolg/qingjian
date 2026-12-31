@@ -71,7 +71,9 @@ impl QingjianInputController {
         if !inline {
             return;
         }
-        let Some(targets) = host::with(|h| Targets::new(h.session.spelling.as_ref()?)).flatten()
+        let Some(targets) =
+            host::with(|h| Targets::new(h.session.spelling.as_ref()?, h.engine.application()))
+                .flatten()
         else {
             return;
         };

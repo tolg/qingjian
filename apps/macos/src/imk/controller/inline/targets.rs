@@ -13,13 +13,18 @@ pub(super) struct Targets {
 }
 
 impl Targets {
-    pub fn new(q: &Query) -> Option<Self> {
+    pub fn new(q: &Query, app: Option<&str>) -> Option<Self> {
         let frame = q.per_char.as_ref()?;
         let text = q.marked_text();
+        let guard = crate::host::preedit::needs_caret_guard(q, app).then(|| q.marked_cursor());
         let mut positions = q.per_char_targets().into_iter().peekable();
         let mut len = 0;
         let mut glyphs = Vec::new();
         for (index, ch) in text.chars().enumerate() {
+            // 零宽连接符只占宿主的一个 UTF-16 单元，Core 的目标下标不含它。
+            if guard == Some(index) && ch == ']' {
+                len += 1;
+            }
             if let Some((_, slot)) = positions.next_if(|&(i, _)| i == index) {
                 glyphs.push((NSRange::new(len, ch.len_utf16()), slot));
             }
@@ -107,7 +112,7 @@ mod tests {
     use qingjian_dictionary::{AuxCodeTable, Dictionary};
     use std::sync::Arc;
 
-    fn targets() -> Targets {
+    fn query() -> qingjian_core::Query {
         let mut e = Engine::new(Dictionary::parse("带选字\tdai xuan zi\t800\n").unwrap())
             .with_aux_codes(vec![Arc::new(AuxCodeTable::parse("字\tzi\n").unwrap())]);
         e.set_shuangpin(Some(ShuangpinScheme::Xiaohe));
@@ -121,7 +126,33 @@ mod tests {
         let mut q = e.query().unwrap();
         q.held = "🧪".to_owned();
         assert_eq!(q.marked_text(), "🧪ddxrzi  1/3 带[] 选 字");
-        Targets::new(&q).unwrap()
+        q
+    }
+
+    fn targets() -> Targets {
+        Targets::new(&query(), None).unwrap()
+    }
+
+    #[test]
+    fn codex_caret_and_clicks_share_the_same_inline_offsets() {
+        let q = query();
+        let app = Some("com.openai.codex");
+        let (text, cursor) = crate::host::preedit::inline_marked(&q, app);
+        assert_eq!(
+            text.chars().skip(cursor).take(2).collect::<String>(),
+            "\u{2060}]"
+        );
+        assert_eq!(text.replace('\u{2060}', ""), q.marked_text());
+        let t = Targets::new(&q, app).unwrap();
+        let marked = NSRange::new(57, text.encode_utf16().count());
+        for (slot, han) in ["带", "选", "字"].iter().enumerate() {
+            let index = text[..text.find(han).unwrap()].encode_utf16().count();
+            assert_eq!(t.at_index(marked, 57 + index), Some(slot));
+        }
+        assert_eq!(
+            crate::host::preedit::inline_marked(&q, Some("com.apple.TextEdit")).0,
+            q.marked_text()
+        );
     }
 
     #[test]
